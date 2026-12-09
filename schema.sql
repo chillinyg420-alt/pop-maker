@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  name TEXT NOT NULL,
+  added INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  images TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS event_images (
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  data BLOB NOT NULL,
+  PRIMARY KEY(event_id, id)
+);
+CREATE INDEX IF NOT EXISTS events_added ON events(added DESC, id DESC);

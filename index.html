@@ -124,6 +124,22 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
   #printArea img{width:100%;height:100%;object-fit:contain;display:block}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.pop-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pop-actions input[type=checkbox]{width:auto;margin:0}
+.pop-feature{display:grid;gap:10px}
+.pop-feature h2,.pop-feature h3{margin:0}
+.pop-progress{padding:9px 12px;border:1px solid var(--border,#e3e5e8);border-radius:8px;overflow-wrap:anywhere}
+.pop-dialog{border:1px solid #d1d5db;border-radius:16px;background:var(--bg,#fff);color:var(--fg,#111);max-width:min(650px,calc(100% - 24px));max-height:85vh;width:100%;padding:18px;box-shadow:0 16px 50px #0003}
+.pop-dialog::backdrop{background:#0008}
+.pop-dialog-head{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.pop-dialog-head h2{margin:0}
+.pop-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:10px 0}
+.pop-result{display:grid;gap:4px;overflow-wrap:anywhere;padding:8px;border:1px solid #ddd;border-radius:10px}
+.pop-result img{width:100%;height:110px;object-fit:contain;background:#fff}
+.pop-review{padding:5px 8px;background:#fff3ce;color:#664300;border-radius:6px;font-size:12px;overflow-wrap:anywhere}
+.pop-shared-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pop-results:empty{display:none}
 </style>
 </head>
 <body>
@@ -132,12 +148,25 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 <div class="wrap">
   <header>
     <div>
-      <h1><b>POP</b> MAKER <span style="font-size:12px;font-weight:500;color:var(--muted)">v2026.11.17-2</span></h1>
+      <h1><b>POP</b> MAKER <span style="font-size:12px;font-weight:500;color:var(--muted)">v2026.12.09</span></h1>
       <p class="sub">ST·MS·SP·SE 채널 · 기본 상품 POP · 행사 상품 POP · 더블A4 / A4 · A5 가로·세로</p>
     </div>
     <div class="steps"><span class="chip on">① POP 종류 · 크기</span><span class="chip">② 상품 추가</span><span class="chip">③ PDF 저장 · 인쇄</span></div>
   </header>
 
+  <section class="card pop-feature" aria-labelledby="h-shared">
+    <h2 id="h-shared">공동 행사 POP</h2>
+    <div class="pop-actions">
+      <button type="button" class="btn sm primary" id="sharedAddPpt">행사 PPT 등록</button>
+      <button type="button" class="btn sm" id="sharedAddSign">완성 POP 등록</button>
+      <button type="button" class="btn sm" id="sharedRefresh">새로고침</button>
+      <button type="button" class="btn sm" id="sharedManage">행사 관리</button>
+      <input type="file" id="fixedFiles" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden>
+    </div>
+    <p class="hint" id="sharedStatus" role="status" style="margin:0">행사 목록을 불러오는 중입니다.</p>
+    <div id="sharedEvents" class="pop-feature"></div>
+    <button type="button" class="btn sm" id="sharedMore" hidden>지난 행사 더 보기</button>
+  </section>
   <section class="card" aria-labelledby="h-set">
     <h2 id="h-set"><span class="n">1</span>POP 종류 · 크기 <span class="hint" style="font-weight:400">여기서 고른 설정이 새로 추가하는 POP에 적용됩니다</span></h2>
     <div id="settings" style="display:grid;gap:10px"></div>
@@ -147,7 +176,7 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
       <div class="drop" id="pptDrop" tabindex="0" role="button" aria-label="행사 PPT 올리기">
         <strong>새 행사 등록: PPT 올리기 (.ppt · .pptx, 여러 개 한 번에 가능)</strong>
         <span>같은 행사의 파일(예: 03 세로·A5 + 04 더블A4)은 <b>한꺼번에 선택</b>하면 한 행사로 묶여, 크기마다 맞는 배경이 자동으로 쓰입니다</span>
-        <span style="font-size:12px">이 PC에만 저장됩니다 · 잘못 나뉜 이미지는 아래 「용도」에서 바꿀 수 있습니다</span>
+        <span style="font-size:12px">공동 저장 설정이 완료되면 모든 기기에 등록됩니다 · 잘못 나뉜 이미지는 아래 「용도」에서 바꿀 수 있습니다</span>
       </div>
       <div id="evList" style="display:grid;gap:10px"></div>
     </div>
@@ -157,10 +186,22 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <h2 id="h-add"><span class="n">2</span>상품 추가</h2>
       <div class="seg" role="group" aria-label="입력 방식">
+        <button id="tabPhoto" aria-pressed="false">가격표 사진</button>
         <button id="tabXls" aria-pressed="true">엑셀 가격표</button>
         <button id="tabManual" aria-pressed="false">스타일 코드 입력</button>
         <button id="tabSign" aria-pressed="false">고정 사인</button>
       </div>
+    </div>
+
+    <div id="panePhoto" class="pop-feature" hidden>
+      <input type="file" id="labelFiles" accept="image/*" multiple hidden>
+      <input type="file" id="labelCamera" accept="image/*" capture="environment" hidden>
+      <div class="pop-actions">
+        <button type="button" class="btn primary" id="labelPick">사진 여러 장 선택</button>
+        <button type="button" class="btn" id="labelTake">가격표 촬영</button>
+      </div>
+      <p class="hint" style="margin:0">가격표가 선명하게 보이는 사진을 선택하세요. 인식한 상품을 출력 목록에 넣고, 확인이 필요한 칸을 표시합니다.</p>
+      <div class="pop-progress" id="labelProgress" role="status" hidden></div>
     </div>
 
     <div id="paneXls" style="display:grid;gap:12px">
@@ -217,6 +258,12 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
       <button class="btn sm" id="clearAll">목록 비우기</button>
     </div>
     <p class="hint" style="margin:0">미리보기는 실제 출력과 같은 모양입니다. 양식·크기·방향도 POP마다 바꿀 수 있습니다. A5는 같은 방향끼리 2개씩 A4 1장에 절취선과 함께 나옵니다.</p>
+    <div class="pop-actions" style="margin:10px 0">
+      <label class="pop-actions"><input type="checkbox" id="pickAll"> 전체 선택</label>
+      <span class="hint" id="pickCount" aria-live="polite"></span>
+      <button class="btn sm" type="button" id="exportPicked">선택 공유·내보내기</button>
+      <button class="btn sm" type="button" id="exportAll">전체 공유·내보내기</button>
+    </div>
     <div class="list" id="list"></div>
   </section>
 </div>
@@ -232,7 +279,27 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 </div>
 <div id="printArea"></div>
 
+<dialog class="pop-dialog" id="productDialog" aria-labelledby="productDialogTitle">
+  <div class="pop-dialog-head"><h2 id="productDialogTitle">상품 이미지 검색</h2><button class="btn sm" type="button" data-close>닫기</button></div>
+  <p id="productStatus" role="status"></p>
+  <div class="pop-results" id="productResults"></div>
+  <div class="pop-actions" id="productLinks"></div>
+</dialog>
+
+<dialog class="pop-dialog" id="exportDialog" aria-labelledby="exportTitle">
+  <div class="pop-dialog-head"><h2 id="exportTitle">POP 공유·내보내기</h2><button class="btn sm" type="button" data-close>닫기</button></div>
+  <p id="exportStatus" role="status"></p>
+  <div class="pop-actions">
+    <label>파일 형식 <select id="exportFormat"><option value="pdf">PDF · 인쇄용</option><option value="png">PNG · POP 개별 이미지</option></select></label>
+    <button type="button" class="btn primary" id="systemShare" disabled>휴대폰에서 공유</button>
+    <button type="button" class="btn" id="exportDownload" disabled>파일 다운로드</button>
+  </div>
+</dialog>
+
 <script src="brands.js?v=20261113"></script>
+<script src="pop-config.js?v=20261209"></script>
+<script src="pop-tools.js?v=20261209"></script>
+<script src="pop-ui.js?v=20261209"></script>
 <script>
 const BRANDS = window.POP_BRANDS || [];
 const EMU_W = 10691813, EMU_H = 7559675;
@@ -314,7 +381,7 @@ async function renderPOP(it, canvas, width){
   // STYLE / COLOR / SIZE (맑은 고딕 16pt)
   const sx = E((sale?600120:627120)+90000), sy = E((sale?3495600:3639960)+46800);
   const lh = P(16)*1.33, maxW = E(sale?3700000:3300000);
-  const lines = [['STYLE - ',it.style],['COLOR - ',it.color],['SIZE - ',it.size]];
+  const lines = productLines(it);
   lines.forEach(([lab,val],i)=>{
     const runs=[{t:lab,size:P(16),font:FONT_KR},{t:String(val||''),size:P(16),font:FONT_KR}];
     const sc = fitText(ctx,runs,maxW);
@@ -380,7 +447,7 @@ const imgMemo = new Map();
 function loadImg(url){
   if(!url) return Promise.resolve(null);
   if(imgMemo.has(url)) return imgMemo.get(url);
-  const im=new Image(); im.src=url; const p=im.decode().then(()=>(im.naturalWidth?im:null)).catch(()=>null); imgMemo.set(url,p); return p;
+  const im=new Image(); if(/^https?:/.test(url)) im.crossOrigin='anonymous'; im.src=url; const p=im.decode().then(()=>(im.naturalWidth?im:null)).catch(()=>null); imgMemo.set(url,p); return p;
 }
 function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 function cover(ctx,im,x,y,w,h,ay){ const r=Math.max(w/im.width,h/im.height), sw=w/r, sh=h/r; ctx.drawImage(im,(im.width-sw)/2,(im.height-sh)*(ay??0.5),sw,sh,x,y,w,h); }
@@ -412,7 +479,7 @@ async function renderItem(it, canvas, long){
   const ctx=canvas.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
   if(tpl==='sign'){
     const s=evImg(evById(it.ev),it.sign), im=s&&await loadImg(s.data);
-    if(im) ctx.drawImage(im,0,0,W,H); else noBg(ctx,W,H,'사인 이미지를 찾을 수 없습니다 (행사가 삭제됨)');
+    if(im){ if(s.fit==='contain') contain(ctx,im,0,0,W,H); else ctx.drawImage(im,0,0,W,H); } else noBg(ctx,W,H,'사인 이미지를 찾을 수 없습니다');
     return canvas;
   }
   if(tpl==='basic'){ await basicLayout(ctx,W,H,it,await brandImg(it.brand??0)); return canvas; }
@@ -443,7 +510,7 @@ async function renderItem(it, canvas, long){
     B= isP(it) ? {x:W*0.05,y:hy,w:W*0.9,h:H-hy-H*0.035} : {x:W*0.04,y:hy,w:W*0.92,h:H-hy-H*0.05};
     ctx.fillStyle='#fff'; rr(ctx,B.x,B.y,B.w,B.h,Math.min(W,H)*0.035); ctx.fill();
   } else { noBg(ctx,W,H,'「행사 PPT 올리기」로 행사 배경을 먼저 등록해 주세요'); return canvas; }
-  if(isDbl(it)) await drawSpecialDouble(ctx,B,it); else await drawEventPOP(ctx,B,it);
+  if(isDbl(it) && !it.photo && !String(it.size??'').trim()) await drawSpecialDouble(ctx,B,it); else await drawEventPOP(ctx,B,it);
   return canvas;
 }
 function noBg(ctx,W,H,msg){
@@ -510,7 +577,7 @@ async function basicLayout(ctx,W,H,it,im){
 function drawStackContent(ctx,B,it,W,H){
   const sale=isSale(it), red='#ff0000', u=Math.min(B.w,B.h*1.6), pad=u*0.035;
   const fs=Math.min(Math.max(u*0.025,B.w*0.034),B.h*0.07), lh=fs*1.35;
-  [['STYLE - ',it.style],['COLOR - ',it.color],['SIZE - ',it.size]].forEach(([l,v],i)=>{
+  productLines(it).forEach(([l,v],i)=>{
     const runs=[{t:l,size:fs,font:FONT_KR},{t:String(v||''),size:fs,font:FONT_KR}];
     drawRuns(ctx,runs,B.x+pad,B.y+pad+fs+i*lh,'left',fitText(ctx,runs,B.w*(sale?0.5:0.9)),'#000');
   });
@@ -579,9 +646,14 @@ function drawBadge(ctx,o,x,y,w,pct){                     // x,y = 왼쪽 위, w 
   centerText(ctx,t,ro*0.66*ps,cx,cy-ro*0.01,red,0.015); centerText(ctx,'OFF',ro*0.62,cx,cy+ro*0.6,red,0.015);
   return w;
 }
+function productLines(it){
+  const lines=[['STYLE - ',it.style],['COLOR - ',it.color]];
+  if(String(it.size??'').trim()) lines.push(['SIZE - ',it.size]);
+  return lines;
+}
 function styleLines(ctx,it,x,y,fs,maxW,font){
   const kr=font===FONT_KR;
-  const L=[['STYLE - ',it.style],['COLOR - ',it.color],['SIZE - ',it.size]].map(([l,v])=>[{t:l+String(v||''),size:fs,font:FONT_KR}]);  // 원본: 맑은 고딕 보통체
+  const L=productLines(it).map(([l,v])=>[{t:l+String(v||''),size:fs,font:FONT_KR}]);  // 원본: 맑은 고딕 보통체
   const sc=Math.min(...L.map(r=>fitText(ctx,r,maxW)));          // 세 줄 같은 크기
   L.forEach((r,i)=>drawRuns(ctx,r,x,y+fs+i*fs*1.32,'left',sc,'#000'));
 }
@@ -789,8 +861,9 @@ const brandOptions = BRANDS.map((b,i)=>`<option value="${i}">${b.name}${b.lowres
 document.getElementById('m_brand').innerHTML = brandOptions;
 function addItem(it, quiet){
   const obj = {id:uid++, brand:0, style:'', color:'', size:'', reg:'', sale:'', example:false, tpl:DEF.tpl, paper:DEF.paper, orient:DEF.orient, ev:DEF.ev, ...it};
-  items.push(obj); renderList(); save();
+  items.push(obj); if(!quiet){ renderList(); save(); }
   if(!quiet) toast(`목록에 추가했습니다 · ${items.length}개`);
+  return obj;
 }
 let renderTimers = {};
 function schedulePreview(it, el){
@@ -820,7 +893,7 @@ function sheetSummary(){
 }
 async function setPhoto(it, file){
   if(!file || !/^image\//.test(file.type)){ toast('사진(캡처 이미지)만 넣을 수 있습니다.'); return; }
-  try{ it.photo = await fileToDataURL(file,1400,true); await kvPut('photos', it.id, it.photo); save(); renderList(); toast('상품 사진을 넣었습니다 · 배경은 투명하게 지웠습니다'); }
+  try{ it.photo = await fileToDataURL(file,1400,true); it.imageSource=''; it.imagePage=''; await kvPut('photos', it.id, it.photo); save(); renderList(); toast('상품 사진을 넣었습니다 · 배경은 투명하게 지웠습니다'); }
   catch(e){ toast(e.message); }
 }
 function renderList(){
@@ -828,10 +901,11 @@ function renderList(){
   document.getElementById('barCount').innerHTML = sheetSummary();
   document.getElementById('pdfBtn').disabled = !items.length;
   document.getElementById('printBtn').disabled = !items.length;
+  refreshExportSelection();
   if(!items.length){ listEl.innerHTML = '<div class="empty">출력할 POP가 없습니다. 위에서 상품을 추가하세요.</div>'; return; }
   listEl.innerHTML = '';
   items.forEach((it,idx)=>{
-    const tpl=it.tpl||'basic', sign=tpl==='sign', ev=tpl==='event', photoOK=!sign && !(ev&&isDbl(it));   // 더블A4 초특가는 사진 없음
+    const tpl=it.tpl||'basic', sign=tpl==='sign', ev=tpl==='event', photoOK=!sign;
     const el = document.createElement('div'); el.className='item';
     let fields;
     if(sign){
@@ -845,22 +919,23 @@ function renderList(){
         <label>크기 · 방향<select id="f_fmt_${it.id}" data-k="fmt">${opt(tpl==='basic'?FMT_ALL.slice(1):FMT_ALL,fmtVal(it))}</select></label>
         ${ev?`<label class="wide">행사<select id="f_ev_${it.id}" data-k="ev">${evOptions(it.ev)}</select></label>`
             :`<label class="wide">브랜드 배경<select id="f_brand_${it.id}" data-k="brand">${brandOptions}</select></label>`}
-        ${ev&&isDbl(it)?'':`<label>STYLE<input id="f_style_${it.id}" data-k="style" value="${esc(it.style)}"></label>
+        <label>STYLE<input id="f_style_${it.id}" data-k="style" value="${esc(it.style)}"></label>
         <label>COLOR<input id="f_color_${it.id}" data-k="color" value="${esc(it.color)}"></label>
-        <label class="wide">SIZE (직접 입력)<input id="f_size_${it.id}" data-k="size" value="${esc(it.size)}" placeholder="예: 230~280 · 비우면 손글씨용 빈칸"></label>`}
-        ${ev&&isDbl(it)?`<label class="wide">판매가 (원) · 더블A4는 「초특가」 양식 — 판매가만 크게, 뒤에 「~」 자동<input id="f_sale_${it.id}" data-k="sale" inputmode="numeric" value="${esc(it.sale||it.reg)}" placeholder="예: 59000"></label>`
-        :`<label>정상가 (원)<input id="f_reg_${it.id}" data-k="reg" inputmode="numeric" value="${esc(it.reg)}"></label>
-        <label>판매가 (원)<input id="f_sale_${it.id}" data-k="sale" inputmode="numeric" value="${esc(it.sale)}" placeholder="세일 아니면 비움"></label>`}
+        <label class="wide">SIZE (직접 입력)<input id="f_size_${it.id}" data-k="size" value="${esc(it.size)}" placeholder="예: 230~280 (5) · 비우면 숨김"></label>
+        ${it.name||it.code?`<p class="hint wide" style="margin:0">${esc([it.name,it.code].filter(Boolean).join(' · '))}</p>`:''}
+        ${it.labelReview?.length?`<div class="pop-review wide" data-review><span>${esc(it.labelReview.join(' · '))}</span> <button class="btn sm" type="button" data-review-ok>확인 완료</button></div>`:''}
+        <label>정상가 (원)<input id="f_reg_${it.id}" data-k="reg" inputmode="numeric" value="${esc(it.reg)}"></label>
+        <label>판매가 (원)<input id="f_sale_${it.id}" data-k="sale" inputmode="numeric" value="${esc(it.sale)}" placeholder="세일 아니면 비움"></label>
         ${photoOK?`<div class="wide photo" tabindex="0" data-photo aria-label="상품 사진 넣기">
           ${it.photo?`<img src="${it.photo}" alt="상품 사진">`:''}
-          <span style="flex:1;min-width:180px">${it.photo?'<b style="color:var(--fg)">상품 사진이 들어갔습니다.</b>':'<b style="color:var(--fg)">상품 사진 (선택)</b>'}<br><span style="font-size:12px">① 「쇼핑몰에서 찾기」 → ② 사진 위에서 <b>Win+Shift+S</b>로 드래그 캡처 → ③ 이 칸을 누르고 <b>Ctrl+V</b>. 배경은 자동으로 투명하게 지워집니다.</span></span>
-          <input type="file" accept="image/*" hidden data-file><a class="btn sm primary" data-mall href="${mallURL(it.style)}" target="_blank" rel="noopener">쇼핑몰에서 찾기</a><button type="button" class="btn sm" data-pick>파일 선택</button>${it.photo?'<button type="button" class="btn sm" data-clear>사진 빼기</button>':''}
+          <span data-photo-description style="flex:1;min-width:180px">${it.photo?'<b style="color:var(--fg)">상품 사진이 들어갔습니다.</b>':'<b style="color:var(--fg)">상품 사진 (선택)</b>'}<br><span style="font-size:12px">${esc(it.imageSource?'출처 · '+it.imageSource:'품번과 컬러로 검색하거나 사진 파일을 선택하세요.')}</span></span>
+          <input type="file" accept="image/*" hidden data-file><button type="button" class="btn sm primary" data-product-search>이미지 검색</button><button type="button" class="btn sm" data-pick>파일 선택</button>${it.photo?'<button type="button" class="btn sm" data-clear>사진 빼기</button>':''}
         </div>`:''}
       </div>`;
     }
     el.innerHTML = `
       <div class="itemhead"><div class="t"><span class="tt">${idx+1}. ${esc(tplName(tpl))} · ${esc(itemTitle(it))}</span> ${it.example?'<span class="badge ex">예시</span>':''}<span class="badge reg kind"></span><span class="badge reg">${fmtLabel(it)}</span></div>
-        <div class="acts"><button class="btn sm" data-act="png">PNG 저장</button><button class="btn sm" data-act="dup">복제</button><button class="btn sm" data-act="del">삭제</button></div></div>
+        <div class="acts"><label class="pop-actions"><input type="checkbox" data-picked ${pickedItems.has(it.id)?'checked':''}> 선택</label><button class="btn sm" data-act="png">PNG 저장</button><button class="btn sm" data-act="dup">복제</button><button class="btn sm" data-act="del">삭제</button></div></div>
       <canvas aria-label="POP 미리보기"></canvas>${fields}`;
     const bs=el.querySelector('[data-k="brand"]'); if(bs) bs.value=it.brand;
     el.querySelectorAll('[data-k]').forEach(inp=>{
@@ -870,7 +945,17 @@ function renderList(){
         if(k==='tpl' && it.tpl==='event' && !evById(it.ev)) it.ev=EVENTS[0]?.id||'';
         if(k==='tpl' && it.tpl==='basic' && isDbl(it)){ it.paper='A4'; it.orient='L'; }
         save();
-        if(k==='style'){ const a=el.querySelector('[data-mall]'); if(a) a.href=mallURL(it.style); }
+        if(k==='style' || k==='color'){
+          it.code=''; it.qrVerified=false;
+          if(it.imageSource){
+            it.photo=null; it.imageSource=''; it.imagePage=''; kvDel('photos',it.id);
+            ph?.querySelector('img')?.remove();
+            ph?.querySelector('[data-clear]')?.remove();
+            const description=ph?.querySelector('[data-photo-description]');
+            if(description) description.textContent='품번과 컬러로 다시 검색하세요.';
+          }
+          save();
+        }
         if(k==='tpl'||k==='fmt'||k==='ev'){ renderList(); return; }
         el.querySelector('.tt').textContent = `${idx+1}. ${tplName(it.tpl)} · ${itemTitle(it)}`;
         schedulePreview(it, el);
@@ -879,15 +964,19 @@ function renderList(){
     const ph=el.querySelector('[data-photo]');
     if(ph){
       const fi=ph.querySelector('[data-file]');
+      ph.querySelector('[data-product-search]').onclick=()=>openProductSearch(it);
       ph.querySelector('[data-pick]').onclick=e=>{ e.stopPropagation(); fi.click(); };
       fi.onchange=()=>{ if(fi.files[0]) setPhoto(it, fi.files[0]); };
       ph.addEventListener('paste',e=>{ const f=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/')); if(f){ e.preventDefault(); setPhoto(it, f.getAsFile()); } else toast('캡처한 사진이 없습니다. Win+Shift+S로 먼저 캡처해 주세요.'); });
       ph.addEventListener('dragover',e=>{ e.preventDefault(); ph.style.borderColor='var(--accent)'; });
       ph.addEventListener('dragleave',()=>{ ph.style.borderColor=''; });
       ph.addEventListener('drop',e=>{ e.preventDefault(); ph.style.borderColor=''; if(e.dataTransfer.files[0]) setPhoto(it, e.dataTransfer.files[0]); });
-      const cl=ph.querySelector('[data-clear]'); if(cl) cl.onclick=e=>{ e.stopPropagation(); it.photo=null; kvDel('photos',it.id); save(); renderList(); };
+      const cl=ph.querySelector('[data-clear]'); if(cl) cl.onclick=e=>{ e.stopPropagation(); it.photo=null; it.imageSource=''; it.imagePage=''; kvDel('photos',it.id); save(); renderList(); };
     }
-    el.querySelector('[data-act="del"]').onclick=()=>{ items=items.filter(x=>x!==it); kvDel('photos',it.id); renderList(); save(); };
+    el.querySelector('[data-picked]').onchange=e=>{ if(e.target.checked) pickedItems.add(it.id); else pickedItems.delete(it.id); refreshExportSelection(); };
+    const review=el.querySelector('[data-review-ok]');
+    if(review) review.onclick=()=>{ it.labelReview=[]; review.closest('[data-review]').remove(); save(); };
+    el.querySelector('[data-act="del"]').onclick=()=>{ items=items.filter(x=>x!==it); kvDel('photos',it.id); pickedItems.delete(it.id); renderList(); save(); };
     el.querySelector('[data-act="dup"]').onclick=()=>{ const {id,...r}=it; const n={...r,id:uid++}; items.splice(items.indexOf(it)+1,0,n); if(n.photo) kvPut('photos',n.id,n.photo); renderList(); save(); };
     el.querySelector('[data-act="png"]').onclick=()=>savePNG(it);
     listEl.appendChild(el);
@@ -910,7 +999,7 @@ function renderSettings(){
     <div class="setrow"><span class="lab">크기</span>${segHTML('paper',(ev?[['D','더블A4 (가로 2장)']]:[]).concat([['A4','A4'],['A5','A5 (A4에 2개)']]),DEF.paper)}
       ${DEF.paper==='D'?'':`<span class="lab" style="margin-left:6px">방향</span>${segHTML('orient',[['L','가로'],['P','세로']],DEF.orient)}`}</div>
     ${ev?`<div class="setrow"><span class="lab">행사</span><select id="defEv" aria-label="행사 선택">${evOptions(DEF.ev)}</select>
-      ${cur?`<button type="button" class="btn sm primary" id="addPpt">이 행사에 PPT 추가</button>`:''}<button type="button" class="btn sm${cur?'':' primary'}" id="upPpt">새 행사 PPT 올리기</button><button type="button" class="btn sm" id="openEv">행사 관리</button></div>
+      ${cur&&!cur.remote?`<button type="button" class="btn sm primary" id="addPpt">이 행사에 PPT 추가</button>`:''}<button type="button" class="btn sm${cur?'':' primary'}" id="upPpt">새 행사 PPT 올리기</button><button type="button" class="btn sm" id="openEv">행사 관리</button></div>
       ${cur?`<div class="hint">배경: ${['D','L','P'].map(f=>evBgs(cur).some(b=>b.fmt===f)?`✓ ${f==='D'?'더블A4':f==='L'?'가로':'세로'}`:`– ${f==='D'?'더블A4':f==='L'?'가로':'세로'}(다른 배경으로 대체)`).join(' · ')}${['D','L','P'].some(f=>!evBgs(cur).some(b=>b.fmt===f))?' · 빠진 크기가 있으면 「이 행사에 PPT 추가」로 같은 행사의 다른 파일을 넣으세요':''}</div>
         ${evSigns(cur).length?`<div class="hint">고정 사인 ${evSigns(cur).length}개 → 「② 상품 추가 → 고정 사인」 탭에서 출력</div>`:''}`
         :'<div class="hint">행사 POP를 만들려면 본사에서 받은 행사 PPT(.ppt, .pptx)를 올려 주세요. 같은 행사 파일 여러 개는 한꺼번에 선택하세요.</div>'}`:''}`;
@@ -938,27 +1027,54 @@ function renderSignPane(){
 }
 
 /* ---------- 행사 PPT 등록·관리 (이 PC에만 저장) ---------- */
-async function saveEvents(){ await kvPut('bgs','events',EVENTS); }
+async function saveEvents(){ await kvPut('bgs','events',EVENTS.filter(x=>!x.remote)); }
 function openEvPanel(show){ const p=document.getElementById('evPanel'); p.hidden=!show; if(show){ renderEvPanel(); try{ p.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){} } }
 const KIND_OPTS=[['bg','POP 배경'],['sign','고정 사인'],['off','사용 안 함']];
 function renderEvPanel(){
-  const list=document.getElementById('evList');
-  list.innerHTML = EVENTS.length ? EVENTS.map(e=>`<div class="evcard">
-      <div class="setrow"><input value="${esc(e.name)}" data-evname="${e.id}" aria-label="행사 이름" style="flex:1;min-width:160px"><span class="hint">${new Date(e.added).toLocaleDateString('ko-KR')} 등록</span><button type="button" class="btn sm" data-evadd="${e.id}">PPT 추가</button>${EVENTS.length>1?`<select data-evmerge="${e.id}" aria-label="다른 행사와 합치기"><option value="">다른 행사 합치기…</option>${EVENTS.filter(x=>x.id!==e.id).map(x=>`<option value="${x.id}">「${esc(x.name)}」을(를) 여기로 합치기</option>`).join('')}</select>`:''}<button type="button" class="btn sm" data-evdel="${e.id}">행사 삭제</button></div>
-      <div class="evimgs">${e.imgs.map(x=>`<div class="evimg"><img src="${x.data}" alt=""><span class="badge reg">${x.fmt==='D'?'더블A4':x.fmt==='L'?'가로':'세로'}</span>
-        <select data-kind="${e.id}|${x.id}" aria-label="용도">${opt(KIND_OPTS,x.kind)}</select></div>`).join('')}</div></div>`).join('')
-    : '<div class="hint">아직 등록된 행사가 없습니다.</div>';
-  list.querySelectorAll('[data-evname]').forEach(i=>i.onchange=()=>{ const e=evById(i.dataset.evname); e.name=i.value.trim()||e.name; saveEvents(); renderSettings(); renderList(); });
-  list.querySelectorAll('[data-kind]').forEach(s=>s.onchange=async()=>{ const [eid,iid]=s.dataset.kind.split('|'); const x=evImg(evById(eid),iid);
-    x.kind=s.value; if(x.kind==='bg'&&!x.box) x.box=await detectBox(x); saveEvents(); renderSettings(); renderList(); });
+  const list=document.getElementById('evList'), owned=EVENTS.filter(x=>!x.remote);
+  list.innerHTML = owned.length ? owned.map(e=>`<div class="evcard">
+    <div class="setrow">
+      <input value="${esc(e.name)}" data-evname="${e.id}" aria-label="행사 이름" style="flex:1;min-width:160px">
+      <span class="hint">${e.pending?'공동 게시 대기':e.published?'공동 게시':'이 기기에 보관'}</span>
+      <button type="button" class="btn sm" data-evadd="${e.id}">PPT 추가</button>
+      ${apiBase && (!e.published || e.pending)?`<button type="button" class="btn sm primary" data-publish="${e.id}">공동 게시</button>`:''}
+      ${!e.published && !e.token && owned.some(x=>x!==e&&!x.published&&!x.token)?`<select data-evmerge="${e.id}" aria-label="다른 행사와 합치기"><option value="">다른 행사 합치기…</option>${owned.filter(x=>x!==e&&!x.published&&!x.token).map(x=>`<option value="${x.id}">「${esc(x.name)}」을(를) 여기로 합치기</option>`).join('')}</select>`:''}
+      <button type="button" class="btn sm" data-evdel="${e.id}">행사 삭제</button>
+    </div>
+    <div class="evimgs">${e.imgs.map(x=>`<div class="evimg"><img src="${x.data}" alt=""><span class="badge reg">${x.fmt==='D'?'더블A4':x.fmt==='L'?'가로':'세로'}</span>
+      <select data-kind="${e.id}|${x.id}" aria-label="용도">${opt(KIND_OPTS,x.kind)}</select></div>`).join('')}</div></div>`).join('')
+    : '<div class="hint">이 기기에서 등록한 행사가 없습니다. 다른 기기의 등록 자료는 공동 행사 POP에서 선택할 수 있습니다.</div>';
+  const update=async ev=>{
+    await saveEvents();
+    if(ev.token || ev.published) await publishEvent(ev);
+    renderEvPanel(); renderSettings(); renderSignPane(); renderList(); drawShared();
+  };
+  list.querySelectorAll('[data-evname]').forEach(i=>i.onchange=()=>{
+    const ev=evById(i.dataset.evname); ev.name=i.value.trim()||ev.name; void update(ev);
+  });
+  list.querySelectorAll('[data-kind]').forEach(select=>select.onchange=async()=>{
+    const [eid,iid]=select.dataset.kind.split('|'), ev=evById(eid), x=evImg(ev,iid);
+    x.kind=select.value; if(x.kind==='bg'&&!x.box) x.box=await detectBox(x); void update(ev);
+  });
   list.querySelectorAll('[data-evadd]').forEach(b=>b.onclick=()=>pickPpt(b.dataset.evadd));
-  list.querySelectorAll('[data-evmerge]').forEach(s=>s.onchange=()=>{ if(!s.value) return;
-    const to=evById(s.dataset.evmerge), from=evById(s.value); to.imgs.push(...from.imgs);
-    items.forEach(it=>{ if(it.ev===from.id) it.ev=to.id; }); EVENTS=EVENTS.filter(x=>x!==from);
-    if(DEF.ev===from.id){ DEF.ev=to.id; saveDef(); } saveEvents(); save(); renderEvPanel(); renderSettings(); renderList(); toast('두 행사를 합쳤습니다'); });
+  list.querySelectorAll('[data-evmerge]').forEach(select=>select.onchange=()=>{
+    if(!select.value) return;
+    const to=evById(select.dataset.evmerge), from=evById(select.value);
+    to.imgs.push(...from.imgs);
+    items.forEach(it=>{ if(it.ev===from.id) it.ev=to.id; });
+    EVENTS=EVENTS.filter(x=>x!==from);
+    if(DEF.ev===from.id){ DEF.ev=to.id; saveDef(); }
+    save(); void update(to);
+  });
+  list.querySelectorAll('[data-publish]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    const ev=evById(b.dataset.publish);
+    await publishEvent(ev); renderEvPanel();
+  });
   list.querySelectorAll('[data-evdel]').forEach(b=>b.onclick=()=>{
     if(!b.dataset.confirm){ b.dataset.confirm=1; b.textContent='한 번 더 누르면 삭제'; return; }
-    EVENTS=EVENTS.filter(x=>x.id!==b.dataset.evdel); saveEvents(); if(!evById(DEF.ev)){ DEF.ev=EVENTS[0]?.id||''; saveDef(); } renderEvPanel(); renderSettings(); renderList(); });
+    void removeEvent(evById(b.dataset.evdel),b);
+  });
 }
 function aHash(im){ const c=document.createElement('canvas'); c.width=c.height=12; const x=c.getContext('2d'); x.drawImage(im,0,0,12,12);
   let d; try{ d=x.getImageData(0,0,12,12).data; }catch(e){ return String(Math.random()); }
@@ -970,6 +1086,7 @@ async function addPptFiles(fileList, targetId){
   if(!files.length) return;
   const bad=files.filter(f=>!/\.pptx?$/i.test(f.name)); if(bad.length){ toast('PPT 파일(.ppt 또는 .pptx)만 올릴 수 있습니다.'); return; }
   const target=targetId?evById(targetId):null;
+  if(target?.remote){ toast('등록한 기기의 행사 관리에서 추가해 주세요.'); return; }
   const ov=overlay('행사 PPT 분석 중…',`${files.length}개 파일 · 배경과 사인을 자동으로 나누는 중`);
   try{
     const found=[];
@@ -991,20 +1108,23 @@ async function addPptFiles(fileList, targetId){
       if(target && target.imgs.some(x=>x.hash===f.h && x.fmt===f.fmt)){ URL.revokeObjectURL(f.url); continue; }   // 이미 있는 이미지는 건너뜀
       const max=f.fmt==='D'?PRINT_W*2:PRINT_W, r=Math.min(1,max/Math.max(f.im.width,f.im.height)), c=document.createElement('canvas');
       c.width=Math.round(f.im.width*r); c.height=Math.round(f.im.height*r); c.getContext('2d').drawImage(f.im,0,0,c.width,c.height);
-      imgs.push({id:'i'+imgs.length+'_'+Date.now().toString(36),fmt:f.fmt,kind:f.kind,box:f.box,hash:f.h,data:c.toDataURL('image/jpeg',0.92),w:f.im.width,h:f.im.height});
+      imgs.push({id:'i'+crypto.randomUUID(),fmt:f.fmt,kind:f.kind,box:f.box,hash:f.h,data:c.toDataURL('image/jpeg',0.92),w:f.im.width,h:f.im.height});
       URL.revokeObjectURL(f.url);
     }
     let ev=target;
     if(ev){ ev.imgs.push(...imgs); }
     else {
       const name=files[0].name.replace(/\.pptx?$/i,'').replace(/^[0-9a-f]{8}-/i,'').replace(/[_]+/g,' ').trim().slice(0,40)||'새 행사';
-      ev={id:'ev'+Date.now(),name,added:Date.now(),imgs}; EVENTS.unshift(ev);
+      ev={id:'ev'+crypto.randomUUID(),name,added:Date.now(),imgs}; EVENTS.unshift(ev);
     }
     ev.imgs.sort((a,b)=>(a.kind===b.kind?0:a.kind==='bg'?-1:1));
-    await saveEvents(); DEF.ev=ev.id; DEF.tpl='event'; saveDef();
+    await saveEvents();
+    ov.querySelector('small').textContent='공동 행사 저장 중';
+    const posted=await publishEvent(ev);
+    DEF.ev=ev.id; DEF.tpl='event'; saveDef();
     renderSettings(); openEvPanel(true); renderList();
     const nb=imgs.filter(x=>x.kind==='bg').length, ns=imgs.length-nb;
-    toast(`${target?'행사에 추가했습니다':'행사를 등록했습니다'} · POP 배경 ${nb}개, 고정 사인 ${ns}개 · 잘못 나뉜 것은 「용도」에서 바꾸세요`);
+    toast(`${target?'행사에 추가했습니다':'행사를 등록했습니다'} · POP 배경 ${nb}개, 고정 사인 ${ns}개 · ${posted?'공동 게시 완료':'이 기기에 보관'}`);
   }catch(e){ toast(e.message||'PPT를 읽지 못했습니다'); }
   finally{ ov.remove(); }
 }
@@ -1077,7 +1197,7 @@ async function upgradePhoto(it){
 
 document.getElementById('clearAll').onclick=()=>{
   const b=document.getElementById('clearAll');
-  if(b.dataset.confirm){ items=[]; renderList(); save(); b.textContent='목록 비우기'; delete b.dataset.confirm; return; }
+  if(b.dataset.confirm){ items.forEach(it=>kvDel('photos',it.id)); items=[]; pickedItems.clear(); renderList(); save(); b.textContent='목록 비우기'; delete b.dataset.confirm; return; }
   b.dataset.confirm=1; b.textContent='한 번 더 누르면 비웁니다'; setTimeout(()=>{b.textContent='목록 비우기'; delete b.dataset.confirm;},3000);
 };
 
@@ -1151,7 +1271,7 @@ document.getElementById('m_style').addEventListener('keydown',e=>{
 });
 lookupState();
 
-const TABS=[['tabXls','paneXls'],['tabManual','paneManual'],['tabSign','paneSign']];
+const TABS=[['tabXls','paneXls'],['tabManual','paneManual'],['tabSign','paneSign'],['tabPhoto','panePhoto']];
 function setTab(n){ TABS.forEach(([b,p],i)=>{ document.getElementById(b).setAttribute('aria-pressed',i===n); document.getElementById(p).hidden=i!==n; }); if(n===2) renderSignPane(); }
 TABS.forEach(([b],i)=>document.getElementById(b).onclick=()=>setTab(i));
 
@@ -1301,7 +1421,7 @@ function doSearch(){
   document.getElementById('resultHint').textContent = total>60 ? `${total.toLocaleString()}건 중 60건 표시 · 검색어를 더 넣으면 좁혀집니다` : total ? `${total}건` : '';
   tb.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{
     const d=DATA[Number(b.dataset.i)];
-    addItem({brand:matchBrand(d.brand,d.line), style:d.style, color:d.color, reg:String(d.reg), sale: d.sale && d.sale<d.reg ? String(d.sale) : ''});
+    addItem({brand:matchBrand(d.brand,d.line), style:d.style, color:d.color, code:d.code, name:d.name, reg:String(d.reg), sale: d.sale && d.sale<d.reg ? String(d.sale) : ''});
     b.textContent='추가됨'; b.classList.remove('primary');
   });
 }
@@ -1323,6 +1443,7 @@ async function offerFile(filename, blob){
 const stamp=()=>{ const d=new Date(); return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'); };
 const safe=s=>String(s||'').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40);
 async function savePNG(it){
+  try{ validateOutput([it]); }catch(e){ toast(e.message); return; }
   const c=document.createElement('canvas'); await renderItem(it,c,it.paper==='A5'?PRINT_H:PRINT_W);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   offerFile(`POP_${safe(tplName(it.tpl||'basic'))}_${safe(itemTitle(it))}_${safe(it.style)||it.id}.png`, blob);
@@ -1333,21 +1454,14 @@ document.getElementById('pdfBtn').onclick=async()=>{
   const sheets=buildSheets(items);
   const ov=overlay('PDF 만드는 중…',`용지 ${sheets.length}장 · 300dpi`);
   try{
-    const pdf=new window.jspdf.jsPDF({orientation:sheets[0].orient==='P'?'portrait':'landscape',unit:'mm',format:'a4',compress:true});
-    const c=document.createElement('canvas');
-    for(let i=0;i<sheets.length;i++){
-      ov.querySelector('small').textContent=`${i+1} / ${sheets.length}장`;
-      await renderSheet(sheets[i],c);
-      const pt=sheets[i].orient==='P';
-      if(i) pdf.addPage('a4', pt?'portrait':'landscape');
-      pdf.addImage(c.toDataURL('image/jpeg',0.93),'JPEG',0,0,pt?210:297,pt?297:210,undefined,'FAST');
-      await new Promise(r=>setTimeout(r,0));
-    }
-    await offerFile(`POP_${stamp()}_${sheets.length}장.pdf`, pdf.output('blob'));
+    const file=await createPDF(items,(i,n)=>{ ov.querySelector('small').textContent=`${i} / ${n}장`; });
+    await offerFile(file.name,file);
   }catch(e){ toast('PDF를 만들지 못했습니다: '+(e.message||e)); }
   finally{ ov.remove(); }
 };
 document.getElementById('printBtn').onclick=async()=>{
+  try{ validateOutput(items); }catch(e){ toast(e.message); return; }
+  if(!items.length) return;
   const sheets=buildSheets(items);
   const ov=overlay('인쇄 준비 중…',`용지 ${sheets.length}장`);
   const area=document.getElementById('printArea'); area.innerHTML='';
@@ -1366,7 +1480,7 @@ let tt; function toast(m){ document.querySelectorAll('.toast').forEach(t=>t.remo
   if(DEF.tpl==='event' && !evById(DEF.ev)) DEF.ev=EVENTS[0]?.id||'';
   renderSettings();
   const saved = load();
-  if(saved && saved.length){
+  if(saved){
     uid = Math.max(0,...saved.map(s=>+s.id||0))+1;
     saved.forEach(s=>{ const {hasPhoto,...r}=s; const it={paper:'A4',orient:'L',...r};
       if(!['basic','event','sign'].includes(it.tpl)) it.tpl = (it.tpl==='season'||it.tpl==='bkStack'||it.tpl==='bkRec'||it.tpl==='event') ? 'event' : 'basic';
@@ -1378,7 +1492,9 @@ let tt; function toast(m){ document.querySelectorAll('.toast').forEach(t=>t.remo
   } else {
     addItem({tpl:'basic',paper:'A4',orient:'L',brand:matchBrand('NIKE'), style:'예시-0001', color:'BLACK', size:'', reg:'99000', sale:'', example:true}, true);
     addItem({tpl:'basic',paper:'A4',orient:'P',brand:matchBrand('ADIDAS','ORIGINAL'), style:'예시-0002', color:'WHITE', size:'230~280', reg:'139000', sale:'69000', example:true}, true);
+    renderList(); save();
   }
+  void refreshShared();
 })();
 </script>
 
