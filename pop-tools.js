@@ -137,6 +137,26 @@ const PopTools = (() => {
     ctx.fillStyle='white';ctx.fillRect(0,0,out.width,out.height);ctx.drawImage(canvas,n,n);
     return out;
   }
+  function enlarge(canvas, target=580){
+    if(canvas.width>=target) return canvas;
+    const out=document.createElement('canvas');
+    const scale=Math.min(3,target/canvas.width);
+    out.width=Math.round(canvas.width*scale);out.height=Math.round(canvas.height*scale);
+    const ctx=out.getContext('2d',{willReadFrequently:true});
+    ctx.imageSmoothingQuality='high';ctx.drawImage(canvas,0,0,out.width,out.height);
+    return out;
+  }
+  function highContrast(canvas){
+    const out=enlarge(canvas,620);
+    const ctx=out.getContext('2d',{willReadFrequently:true});
+    const image=ctx.getImageData(0,0,out.width,out.height);
+    for(let i=0;i<image.data.length;i+=4){
+      const light=.25*image.data[i]+.55*image.data[i+1]+.2*image.data[i+2];
+      const v=Math.max(0,Math.min(255,(light-82)*2.15));
+      image.data[i]=image.data[i+1]=image.data[i+2]=v;
+    }
+    ctx.putImageData(image,0,0);return out;
+  }
   function eraseStrike(canvas){
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     const w=canvas.width,h=canvas.height;
@@ -200,10 +220,17 @@ const PopTools = (() => {
       const price=crop(image,x+(stacked?2.30:1.72)*w,y-.73*h,5.9*w,2.04*h);
       const fieldText=await read(info.canvas,6);
       let fields=labelFields(fieldText.text,fieldText.text.toUpperCase());
-      if(!fields.size || !fields.style || !fields.brand || !fields.color){
-        const context=await read(crop(image,x-3.7*w,y-1.65*h,8.2*w,1.87*h).canvas,11);
+      if(!fields.size || !fields.style || !fields.brand || !fields.color || w<85){
+        const contextCanvas=crop(image,x-3.7*w,y-1.65*h,8.2*w,1.87*h).canvas;
+        const context=await read(enlarge(contextCanvas,900),11);
         const extra=labelFields(context.text,context.text.toUpperCase());
         fields=Object.fromEntries(Object.keys(fields).map(k=>[k,fields[k]||extra[k]]));
+        if(w<85 && fieldText.confidence<85){
+          const strong=await read(highContrast(info.canvas),6);
+          const alt=labelFields(strong.text,strong.text.toUpperCase());
+          if(alt.style && (alt.style===extra.style || strong.confidence>=fieldText.confidence+14)) fields.style=alt.style;
+          if(alt.color && alt.color===extra.color) fields.color=alt.color;
+        }
       }
       const red=redBand(price,qrHit);
       let reg='',sale='';
@@ -217,6 +244,7 @@ const PopTools = (() => {
           const alternative=await read(pad(crop(c,red.left,red.top,red.right-red.left,red.bottom-red.top+1).canvas),7);
           saleValues=money(alternative.text);
         }
+        sale=saleValues.length===1?String(saleValues[0]):'';
         const r=await read(regularImage,11);
         let regularValues=money(r.text);
         if(regularValues.length!==1 || regularValues[0]<=Number(sale)){
@@ -226,15 +254,29 @@ const PopTools = (() => {
           const direct=await read(focused,7,true);
           const cleaned=await read(eraseStrike(focused),7,true);
           const loose=await read(focused,11);
-          const readings=[direct,cleaned,loose].flatMap(x=>money(x.text)).filter(n=>n>Number(sale));
+          const recovery=[direct,cleaned,loose];
+          if(w<85 || !recovery.some(x=>money(x.text).some(n=>n>Number(sale)))){
+            const fullTop=Math.max(0,red.top-Math.round(h*price.scale));
+            const rightHalf=crop(c,Math.max(0,left-Math.round(w*price.scale*.38)),fullTop,red.right-left+Math.round(w*price.scale*.38),Math.max(1,red.top-fullTop+4)).canvas;
+            const larger=enlarge(pad(rightHalf),620);
+            recovery.push(await read(larger,11),await read(eraseStrike(highContrast(larger)),7,true));
+            for(const offset of [.36,.55]){
+              const anchor=Math.max(0,red.top-Math.round(h*price.scale*offset));
+              const start=red.left+Math.round((red.right-red.left)*(stacked?.09:.4));
+              const width=Math.min(c.width-start,red.right-start+Math.round(w*price.scale*.10));
+              const tight=crop(c,start,anchor,width,Math.max(1,red.top-anchor)).canvas;
+              const prepared=eraseStrike(highContrast(pad(tight,5)));
+              recovery.push(await read(prepared,7,true));
+            }
+          }
+          const readings=recovery.flatMap(x=>money(x.text)).filter(n=>n>Number(sale));
           const consensus=[...new Set(readings.filter((n,i)=>readings.indexOf(n)!==i))];
           const distinct=[...new Set(readings)];
           if(consensus.length===1) regularValues=consensus;
           else if(distinct.length===1) regularValues=distinct;
         }
-        sale=saleValues.length===1?String(saleValues[0]):'';
         reg=regularValues.length===1 && Number(regularValues[0])>Number(sale)?String(regularValues[0]):'';
-        if(!sale || !reg || s.confidence<55 || r.confidence<55) reviews.push('정상가·행사가 확인');
+        if(!sale || !reg) reviews.push('정상가·행사가 확인');
       } else {
         const readings=await read(pad(price.canvas),11);
         let values=money(readings.text);

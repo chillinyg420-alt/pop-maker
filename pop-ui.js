@@ -25,11 +25,11 @@ let eventCursor='', refreshingEvents=false;
 function drawShared(){
   const root=byId('sharedEvents');
   root.replaceChildren();
-  for(const ev of EVENTS.filter(x=>x.published || x.remote)){
+  for(const ev of EVENTS.filter(x=>evBgs(x).length || evSigns(x).length)){
     const row=document.createElement('div');
     row.className='pop-shared-row';
     const name=document.createElement('strong');
-    name.textContent=ev.name;
+    name.textContent=ev.name+(!ev.published && !ev.remote?' (이 기기)':'');
     row.append(name);
     if(evBgs(ev).length){
       const use=document.createElement('button');
@@ -43,7 +43,7 @@ function drawShared(){
     }
     for(const sign of evSigns(ev)){
       const use=document.createElement('button');
-      use.type='button'; use.className='btn sm'; use.textContent='고정 사인 추가 · '+({D:'더블A4',L:'A4 가로',P:'A4 세로'})[sign.fmt];
+      use.type='button'; use.className='btn sm'; use.textContent='출력 목록에 추가 · '+({D:'더블A4',L:'A4 가로',P:'A4 세로'})[sign.fmt];
       use.onclick=()=>addItem({tpl:'sign',ev:ev.id,sign:sign.id,paper:sign.fmt==='D'?'D':'A4',orient:sign.fmt==='P'?'P':'L'});
       row.append(use);
     }
@@ -78,8 +78,8 @@ async function refreshShared(append=false){
     eventCursor=page.next;
     byId('sharedMore').hidden=!eventCursor;
     status.textContent=EVENTS.some(ev=>ev.published || ev.remote) ? '누구나 등록하고 출력 목록에 추가할 수 있습니다.' : '등록된 공동 행사가 없습니다.';
-    if(DEF.tpl==='event' && !evById(DEF.ev) && EVENTS.length){ DEF.ev=EVENTS[0].id; saveDef(); }
-    renderSettings(); renderSignPane(); drawShared();
+    if(DEF.tpl==='event' && !evById(DEF.ev) && EVENTS.length){ DEF.ev=defaultEvent(); saveDef(); }
+    renderSettings(); drawShared();
     if(items.some(it=>it.tpl!=='basic')) renderList();
     if(!byId('evPanel').hidden) renderEvPanel();
   }catch(e){ status.textContent=e.message; drawShared(); }
@@ -122,8 +122,8 @@ async function removeEvent(ev, button){
     await eventWrites.get(ev.id)?.catch(()=>{});
     if(ev.published) await api(eventPath(ev.id),{method:'DELETE',headers:{'X-Event-Key':ev.token}});
     EVENTS=EVENTS.filter(x=>x!==ev); await saveEvents();
-    if(!evById(DEF.ev)){ DEF.ev=EVENTS[0]?.id||''; saveDef(); }
-    renderEvPanel(); renderSettings(); renderSignPane(); renderList(); drawShared();
+    if(!evById(DEF.ev)){ DEF.ev=defaultEvent(); saveDef(); }
+    renderEvPanel(); renderSettings(); renderList(); drawShared();
   }catch(e){ toast(e.message); button.disabled=false; }
 }
 async function addFixedFiles(files){
@@ -144,17 +144,27 @@ async function addFixedFiles(files){
     const ev={id:'ev'+crypto.randomUUID(),name:files[0].name.replace(/\.[^.]+$/,'').slice(0,60) || '완성 POP',added:Date.now(),imgs};
     EVENTS.unshift(ev); await saveEvents();
     const posted=await publishEvent(ev);
-    renderSettings(); renderSignPane(); openEvPanel(true); drawShared();
+    renderSettings(); drawShared();
     toast((posted?'공동 행사 POP 등록':'이 기기에 보관 · 공동 게시 대기')+' '+imgs.length+'장'+(failures.length?' · 실패 '+failures.length+'장':''));
   }catch(e){ toast(e.message); }
   finally{ ov.remove(); }
 }
-byId('sharedAddPpt').onclick=()=>pickPpt(null);
-byId('sharedAddSign').onclick=()=>byId('fixedFiles').click();
-byId('fixedFiles').onchange=e=>{ const files=[...e.target.files]; e.target.value=''; void addFixedFiles(files); };
-byId('sharedRefresh').onclick=()=>refreshShared();
+byId('sharedRegister').onclick=()=>byId('eventFiles').click();
+byId('eventFiles').onchange=async e=>{
+  const files=[...e.target.files]; e.target.value='';
+  const decks=files.filter(f=>/\.pptx?$/i.test(f.name));
+  const photos=files.filter(f=>!decks.includes(f));
+  if(decks.length) await addPptFiles(decks,null);
+  if(photos.length) await addFixedFiles(photos);
+};
 byId('sharedMore').onclick=()=>refreshShared(true);
 byId('sharedManage').onclick=()=>openEvPanel(byId('evPanel').hidden);
+let lastSharedFocus=0;
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && apiBase && Date.now()-lastSharedFocus>45_000){
+    lastSharedFocus=Date.now(); void refreshShared();
+  }
+});
 document.querySelectorAll('.pop-dialog [data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
 function productParams(it, fallback=false){
@@ -167,18 +177,22 @@ function productParams(it, fallback=false){
 async function searchProducts(it, fallback=false){
   return (await api('/search?'+productParams(it,fallback))).json();
 }
+async function readProductImage(candidate){
+  const blob=await (await api(candidate.image)).blob();
+  return fileToDataURL(blob,1500,true);
+}
 async function putProductImage(it, candidate, searched){
   if(!items.includes(it)) throw new Error('출력 목록에서 빠진 상품입니다.');
   const key=String(productParams(it));
   if(searched!==key) throw new Error('상품 정보가 바뀌었습니다. 다시 검색해 주세요.');
-  const blob=await (await api(candidate.image)).blob();
-  const photo=await fileToDataURL(blob,1500,true);
+  const photo=await readProductImage(candidate);
   if(!items.includes(it) || key!==String(productParams(it))) throw new Error('상품 정보가 바뀌었습니다. 다시 검색해 주세요.');
   it.photo=photo; it.imageSource=candidate.source; it.imagePage=candidate.page;
-  if(it.qrVerified && candidate.exact){
+  if(candidate.exact){
     if(candidate.brand){ it.labelBrand=candidate.brand; it.brand=matchBrand(candidate.brand); }
     if(candidate.style) it.style=candidate.style;
     if(candidate.color) it.color=candidate.color;
+    if(candidate.code) it.code=candidate.code;
     if(candidate.title){
       it.name=candidate.title;
       if(!it.labelBrand){
@@ -259,15 +273,16 @@ async function openProductSearch(it, fallback=false){
   }catch(e){ if(still()) status.textContent=e.message; }
 }
 async function autoImage(it){
-  if(!apiBase || !(it.style || it.name || it.code)) return;
+  if(!apiBase || !(it.style || it.name || it.code)) return false;
   const searched=String(productParams(it));
   try{
     const result=await searchProducts(it);
     for(const c of automaticChoices(result)){
-      try{ await putProductImage(it,c,searched); return; }
+      try{ await putProductImage(it,c,searched); return true; }
       catch{}
     }
   }catch{}
+  return false;
 }
 let readingLabels=false;
 async function readLabels(files){
@@ -287,22 +302,28 @@ async function readLabels(files){
         const data=await ocr.recognize(file);
         const {reviews,...product}=data;
         if(!product.style && !product.code && !product.reg && !product.size) throw new Error('가격표 정보를 찾지 못했습니다.');
-        const match=product.code && (DATA[CODE_IX.get(product.code.replace(/^0+/,''))] || DATA[CODE_IX.get('101'+product.code)]);
-        added.push(addItem({...settings,...product,name:match?.name||product.name,style:match?.style||product.style,color:match?.color||product.color,brand:matchBrand(match?.brand||product.brand,match?.line),labelBrand:match?.brand||product.brand,labelReview:reviews},true));
+        added.push(addItem({...settings,...product,brand:matchBrand(product.brand),labelBrand:product.brand,labelReview:reviews},true));
       }catch(e){ failures.push(file.name+' · '+e.message); }
     }
     for(const it of items.filter(x=>x.example)) if(added.length) pickedItems.delete(it.id);
     if(added.length) items=items.filter(x=>!x.example);
     renderList(); save();
     if(apiBase){
-      for(const [index,it] of added.entries()){
-        progress.textContent=`${index+1} / ${added.length} · 상품 이미지 확인 중`;
-        await autoImage(it);
-      }
+      let done=0;
+      progress.textContent=`0 / ${added.length} · 상품 이미지 검색 중`;
+      const pending=added.slice();
+      const next=async()=>{
+        while(pending.length){
+          const it=pending.shift();
+          await autoImage(it);
+          progress.textContent=`${++done} / ${added.length} · 상품 이미지 확인`;
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(3,pending.length)},next));
     }
     renderList(); save();
     const images=added.filter(it=>it.photo).length, review=added.filter(it=>it.labelReview.length).length;
-    progress.textContent=`출력 목록 ${added.length}개 추가 · 이미지 ${images}개 삽입 · 확인 필요 ${review}개`+(failures.length?' · 읽기 실패 '+failures.join(' / '):'');
+    progress.textContent=`출력 목록 ${added.length}개 추가 · 이미지 ${images}개 삽입 · 확인 필요 ${review}개`+(!apiBase?' · 자동 이미지 검색은 서비스 연결 후 사용할 수 있습니다.':'')+(failures.length?' · 읽기 실패 '+failures.join(' / '):'');
   }catch(e){ progress.textContent=e.message; }
   finally { await ocr?.close().catch(()=>{}); pick.disabled=take.disabled=false; readingLabels=false; }
 }
@@ -311,6 +332,107 @@ byId('labelTake').onclick=()=>byId('labelCamera').click();
 for(const id of ['labelFiles','labelCamera']){
   byId(id).onchange=e=>{ const files=[...e.target.files]; e.target.value=''; void readLabels(files); };
 }
+const manualStyle=byId('m_style'), manualStatus=byId('manualStatus'), manualChoices=byId('manualChoices');
+let manualTimer=null, manualVersion=0, manualProduct=null, manualImage='', manualBusy=false;
+const manualFields=['m_color','m_size','m_reg','m_sale'];
+function clearManualSelection(){
+  manualVersion++;
+  manualBusy=false;
+  byId('manualSearch').disabled=false;
+  manualProduct=null; manualImage='';
+  byId('manualPhoto').hidden=true; byId('manualPhotoPreview').removeAttribute('src');
+  manualChoices.replaceChildren();
+}
+function manualFilled(candidate){
+  manualProduct=candidate;
+  if(candidate.official || candidate.externalData){
+    if(candidate.brand) byId('m_brand').value=matchBrand(candidate.brand);
+    if(candidate.color) byId('m_color').value=candidate.color;
+    if(candidate.size) byId('m_size').value=candidate.size;
+    if(candidate.reg) byId('m_reg').value=candidate.reg;
+    if(candidate.sale && candidate.reg && candidate.sale<candidate.reg) byId('m_sale').value=candidate.sale;
+  }else if(candidate.brand) byId('m_brand').value=matchBrand(candidate.brand);
+}
+async function applyManualResult(candidate,version){
+  if(version!==manualVersion) return;
+  manualChoices.replaceChildren();
+  manualFilled(candidate);
+  manualStatus.textContent='상품 정보를 채웠습니다. 사진을 넣는 중입니다.';
+  try{
+    const photo=await readProductImage(candidate);
+    if(version!==manualVersion) return;
+    manualImage=photo;
+    byId('manualPhotoPreview').src=photo; byId('manualPhoto').hidden=false;
+    byId('manualSource').textContent=[candidate.title,candidate.source].filter(Boolean).join(' · ');
+    manualStatus.textContent=candidate.reg?'상품 정보와 사진을 채웠습니다. 매장 가격을 확인하세요.':'상품 사진을 넣었습니다. 매장 가격을 직접 확인해 주세요.';
+  }catch(e){
+    if(version===manualVersion) throw e;
+  }
+}
+function showManualChoices(candidates,version){
+  manualChoices.replaceChildren();
+  for(const c of candidates.slice(0,8)){
+    const button=document.createElement('button'); button.type='button'; button.className='btn pop-result';
+    const image=document.createElement('img'); image.alt=''; image.src=apiBase+c.image; image.loading='lazy';
+    const title=document.createElement('span'); title.textContent=[c.title,c.color,c.source].filter(Boolean).join(' · ');
+    button.append(image,title);
+    button.onclick=async()=>{
+      manualBusy=true;
+      try{ await applyManualResult(c,version); }
+      catch{ if(version===manualVersion) manualStatus.textContent='상품 정보가 채워졌습니다. 사진은 목록에서 다시 찾거나 파일을 넣을 수 있습니다.'; }
+      finally{ if(version===manualVersion) manualBusy=false; }
+    };
+    manualChoices.append(button);
+  }
+}
+async function runManualSearch(){
+  clearTimeout(manualTimer);
+  const input=manualStyle.value.trim();
+  if(PopTools.norm(input).length<4){ manualStatus.textContent='스타일번호 또는 상품코드를 입력하세요.'; return; }
+  if(!apiBase){ manualStatus.textContent='상품 검색 서비스 연결이 필요합니다. 정보는 직접 입력할 수 있습니다.'; return; }
+  clearManualSelection();
+  const version=manualVersion;
+  byId('manualSearch').disabled=true; manualBusy=true;
+  manualStatus.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.';
+  try{
+    const isProductCode=/^(?:0\d{6}|101\d{7})$/.test(input);
+    const result=await searchProducts({style:isProductCode?'':input,code:isProductCode?input:'',qrVerified:isProductCode});
+    if(version!==manualVersion) return;
+    const automatic=automaticChoices(result);
+    for(const c of automatic){
+      try{ await applyManualResult(c,version); return; }
+      catch{ if(version!==manualVersion) return; }
+    }
+    if(result.candidates.length) showManualChoices(result.candidates,version);
+    const missing=result.services?.filter(x=>x.state!=='ok').map(x=>x.source).join('·');
+    manualStatus.textContent=(result.candidates.length?'상품과 컬러를 확인하고 선택하세요.':'일치 상품을 찾지 못했습니다. 아래 칸을 직접 입력할 수 있습니다.')+(missing?' · '+missing+' 연결 상태 확인':'');
+  }catch(e){ if(version===manualVersion) manualStatus.textContent=e.message; }
+  finally{ if(version===manualVersion){ manualBusy=false;byId('manualSearch').disabled=false; } }
+}
+manualStyle.addEventListener('input',()=>{
+  clearTimeout(manualTimer); clearManualSelection();
+  manualFields.forEach(id=>{byId(id).value='';});
+  manualStatus.textContent='품번 입력을 마치면 자동으로 찾습니다.';
+  if(PopTools.norm(manualStyle.value).length>=4) manualTimer=setTimeout(runManualSearch,650);
+});
+manualStyle.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault(); void runManualSearch();} });
+byId('manualSearch').onclick=()=>void runManualSearch();
+byId('manualForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(manualBusy){ toast('상품 검색이 끝난 뒤 추가해 주세요.'); return; }
+  if(!manualStyle.value.trim()){ toast('스타일번호 또는 상품코드를 입력해 주세요.'); return; }
+  const data=manualProduct, image=manualImage;
+  const g=id=>byId(id).value.trim();
+  for(const example of items.filter(x=>x.example)) pickedItems.delete(example.id);
+  items=items.filter(x=>!x.example);
+  const it=addItem({style:data?.style||g('m_style'),code:data?.code||'',name:data?.title||'',labelBrand:data?.brand||'',brand:Number(g('m_brand')),color:g('m_color'),size:g('m_size'),reg:g('m_reg'),sale:g('m_sale'),photo:image||null,imageSource:image?data?.source||'':'',imagePage:image?data?.page||'':''});
+  if(image) await kvPut('photos',it.id,image);
+  else if(apiBase){ void autoImage(it).then(added=>{if(added){ renderList(); toast('상품 이미지를 추가했습니다.'); }}); }
+  clearTimeout(manualTimer); clearManualSelection();
+  [manualStyle,...manualFields.map(byId)].forEach(el=>{el.value='';});
+  manualStatus.textContent='품번을 입력하면 상품 정보와 사진을 찾습니다.';
+  manualStyle.focus();
+});
 function refreshExportSelection(){
   const size=pickedItems.size;
   const all=byId('pickAll'); all.disabled=!items.length;

@@ -63,14 +63,30 @@ function label(html, name) {
 function productURL(host, code) {
   return 'https://' + host + '/product/new?prdtNo=' + code;
 }
-function officialResult(host,code,query,{title,style,color,brand,original}){
+const pumaShort = style => /^PKI\d{8}$/i.test(normalize(style)) ? normalize(style).slice(3) : '';
+const sameStyleCode = (a,b) => {
+  const A=normalize(a), B=normalize(b);
+  return Boolean(A && B && (A===B || pumaShort(A)===B || pumaShort(B)===A));
+};
+function onlineOptions(options){
+  const sizes=[...new Set((Array.isArray(options)?options:[]).map(x=>String(x.optnName??x.prdtOptnNo??'').trim()).filter(x=>/^\d{3}$/.test(x)&&Number(x)>=100&&Number(x)<=400).map(Number))].sort((a,b)=>a-b);
+  if(sizes.length<2) return sizes.join('');
+  const step=sizes[1]-sizes[0];
+  return sizes.every((n,i)=>i===0||n-sizes[i-1]===step) && [5,10,15,20].includes(step)
+    ? sizes[0]+'~'+sizes.at(-1)+' ('+step+')'
+    : sizes.join(', ');
+}
+function price(x){ const n=Number(x); return Number.isSafeInteger(n) && n>=1000 && n<=9_999_999 ? n : null; }
+function officialResult(host,code,query,{title,style,color,brand,original,reg,sale,size}){
   const raw=safeImageURL(original);
   if(!raw || !['image.a-rt.com',...malls].includes(raw.hostname)) return null;
-  const exactID=query.verifiedCode && query.codes.includes(code);
-  const sameStyle=normalize(style) && normalize(style)===normalize(query.style);
+  const sameStyle=sameStyleCode(style,query.style);
   const sameColor=normalize(color) && normalize(color)===normalize(query.color);
+  const exactID=query.codes.includes(code) && (query.verifiedCode || !query.style && !query.color || sameStyle && (!query.color || sameColor));
+  const exact=Boolean(exactID || sameStyle&&sameColor);
   return {title:String(title||''), style:String(style||''), color:String(color||''), brand:String(brand||''), original:raw.href,
-    page:productURL(host,code), source:mallName(host), score:100+(exactID || sameStyle&&sameColor ? 15 : sameStyle ? 5 : 0), exact:Boolean(exactID || sameStyle&&sameColor)};
+    page:productURL(host,code), code, reg:price(reg),sale:price(sale),size:String(size||''), source:mallName(host),
+    score:100+(exact?15:sameStyle?5:0), exact, styleMatch:sameStyle, official:true};
 }
 const ajaxHeaders = referer => ({'Accept':'application/json','X-Requested-With':'XMLHttpRequest','Referer':referer});
 async function visitProduct(host,code,query){
@@ -80,7 +96,7 @@ async function visitProduct(host,code,query){
     const r=await get(url,ajaxHeaders(page),8500);
     const x=JSON.parse(decoder.decode(await bytesWithin(r,2_000_000)));
     if(String(x.prdtNo)===code){
-      const result=officialResult(host,code,query,{title:x.engPrdtName||x.prdtName,style:x.styleInfo,color:x.prdtColorInfo,brand:x.brand?.brandEnName,original:x.productImage?.[0]?.imageUrl});
+      const result=officialResult(host,code,query,{title:x.engPrdtName||x.prdtName,style:x.styleInfo,color:x.prdtColorInfo,brand:x.brand?.brandEnName,original:x.productImage?.[0]?.imageUrl,reg:x.productPrice?.normalAmt,sale:x.productPrice?.sellAmt,size:onlineOptions(x.productOption)});
       if(result) return result;
     }
   }catch{}
@@ -90,8 +106,7 @@ async function visitProduct(host,code,query){
     return officialResult(host,code,query,{title:meta(html,'og:title'),style:label(html,'스타일코드'),color:label(html,'색상코드'),original:meta(html,'og:image')});
   }catch{ return null; }
 }
-async function officialList(host,query){
-  const word=query.style||query.name;
+async function officialList(host,query,word=query.style||query.name){
   const params=new URLSearchParams({sort:'point',page:'1',perPage:'20',pageColumn:'3',smartSearchCheck:'true',deviceCode:'10000',searchWord:word,firstSearchWord:word,tabGubun:'total',searchPageGubun:'product',firstSearchYn:'Y',resultChannel:host===malls[0]?'10001':'10002',memberTypeCode:'10002'});
   params.append('channel','10001'); params.append('channel','10002');
   const origin='https://'+host;
@@ -99,7 +114,7 @@ async function officialList(host,query){
     const r=await get(origin+'/display/search-word/result-total/list?'+params,ajaxHeaders(origin+'/display/search-word/result?searchWord='+encodeURIComponent(word)));
     const body=JSON.parse(decoder.decode(await bytesWithin(r,2_500_000)));
     return [...(Array.isArray(body.SEARCH)?body.SEARCH:[]),...(Array.isArray(body.SEARCH_PRODUCT_UPCOMING)?body.SEARCH_PRODUCT_UPCOMING:[])]
-      .filter(x=>/^\d{10}$/.test(x.PRDT_NO||'') && (normalize(query.style) ? normalize(x.STYLE_INFO)===normalize(query.style) : normalize([x.ENG_PRDT_NAME,x.PRDT_NAME].join(' ')).includes(normalize(word))))
+      .filter(x=>/^\d{10}$/.test(x.PRDT_NO||'') && (normalize(query.style) ? sameStyleCode(x.STYLE_INFO,query.style) : normalize([x.ENG_PRDT_NAME,x.PRDT_NAME].join(' ')).includes(normalize(word))))
       .slice(0,5).map(x=>({host,code:x.PRDT_NO,row:x}));
   }catch{ return []; }
 }
@@ -107,7 +122,11 @@ async function officialSearch(query){
   const direct=(await Promise.all(malls.flatMap(host=>query.codes.map(code=>visitProduct(host,code,query))))).filter(Boolean);
   if(direct.some(x=>x.exact)) return direct.filter(x=>x.exact);
   if(!query.style && !query.name) return direct;
-  const rows=(await Promise.all(malls.map(host=>officialList(host,query)))).flat();
+  const alias=pumaShort(query.style);
+  const rows=(await Promise.all(malls.map(async host=>{
+    const matches=await officialList(host,query);
+    return matches.length || !alias ? matches : officialList(host,query,alias.slice(0,6)+'-'+alias.slice(6));
+  }))).flat();
   const distinct=new Map();
   for(const x of rows){
     const preferred=x.row.CHNNL_NO==='10002'?malls[1]:malls[0];
@@ -115,7 +134,7 @@ async function officialSearch(query){
   }
   const recovered=await Promise.all([...distinct.values()].slice(0,6).map(async ({host,code,row})=>{
     const detail=await visitProduct(host,code,query);
-    return detail || officialResult(host,code,query,{title:row.ENG_PRDT_NAME||row.PRDT_NAME,style:row.STYLE_INFO,original:row.PRDT_IMAGE_URL});
+    return detail || officialResult(host,code,query,{title:row.ENG_PRDT_NAME||row.PRDT_NAME,style:row.STYLE_INFO,brand:row.BRAND_NAME,original:row.PRDT_IMAGE_URL,sale:row.PRDT_DC_PRICE});
   }));
   return [...direct,...recovered.filter(Boolean)];
 }
@@ -124,8 +143,38 @@ async function google(env, engine, q) {
   url.search = new URLSearchParams({engine, q, gl:'kr', hl:'ko', api_key:env.SERPAPI_KEY});
   return (await get(url)).json();
 }
+function publicProduct(html,query){
+  const values=[];
+  for(const match of html.matchAll(/<script\s+[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
+    try{
+      const data=JSON.parse(match[1]);
+      values.push(...[data].flatMap(x=>Array.isArray(x)?x:Array.isArray(x?.['@graph'])?x['@graph']:[x]));
+    }catch{}
+  }
+  return values.find(x=>{
+    if(!x || ![x['@type']].flat().includes('Product')) return false;
+    const full=normalize(query.style)+normalize(query.color);
+    return [x.sku,x.mpn,x.productID].some(id=>sameStyleCode(id,query.style) || Boolean(query.color && normalize(id)===full));
+  });
+}
+async function enrichExternal(c,query){
+  const page=safeImageURL(c.page);
+  if(!page || !/(^|\.)(puma\.com|nike\.com|adidas\.co\.kr|newbalance\.co\.kr|asics\.com|goat\.com|stockx\.com|skecherskorea\.co\.kr)$/.test(page.hostname)) return c;
+  try{
+    const data=publicProduct(await htmlAt(page.href),query);
+    if(!data) return c;
+    const brand=typeof data.brand==='string'?data.brand:data.brand?.name;
+    const offer=[data.offers].flat().find(x=>x?.priceCurrency==='KRW' && price(x.price));
+    const crossed=[offer?.priceSpecification].flat().find(x=>x?.priceCurrency==='KRW' && /StrikethroughPrice$/.test(x.priceType||'') && price(x.price)>price(offer?.price));
+    const value=Array.isArray(data.size)?data.size:data.size?[data.size]:[];
+    const size=onlineOptions(value.map(x=>({optnName:typeof x==='string'?x:x?.name})));
+    return {...c,title:String(data.name||c.title),color:String(data.color||c.color||''),brand:String(brand||c.brand||''),reg:price(crossed?.price),sale:price(offer?.price),size,externalData:true};
+  }catch{ return c; }
+}
 async function fallbackSearch(query, env) {
-  const q = [query.style,query.color,query.brand,query.style ? '' : query.name].filter(Boolean).join(' ');
+  const alias=pumaShort(query.style);
+  const searchStyle=alias?alias.slice(0,6)+'-'+alias.slice(6):query.style;
+  const q = [searchStyle,alias?'':query.color,query.brand||(alias?'PUMA':''),query.style ? '' : query.name].filter(Boolean).join(' ');
   if (!q) return {found:[], services:[]};
   const providers = [];
   if (env.SERPAPI_KEY) providers.push(['구글', async () => ((await google(env, 'google_images', q)).images_results || []).slice(0, 16).map(x => ({title:x.title, original:x.original, thumb:x.thumbnail, page:x.link, source:'구글'}))]);
@@ -140,12 +189,17 @@ async function fallbackSearch(query, env) {
     const title = unescapeHtml(x.title);
     const norm = normalize(title);
     const style = normalize(query.style), color = normalize(query.color), brand = normalize(query.brand);
-    const sameStyle = style.length >= 4 && norm.includes(style);
+    const evidence=(title+' '+(safeImageURL(x.page)?.pathname || '')).toUpperCase();
+    const fixed=(parts)=>new RegExp('(?:^|[^A-Z0-9])'+parts.join('[ _./-]*')+'(?:$|[^A-Z0-9])').test(evidence);
+    const vendorSKU=Boolean(alias && fixed([alias.slice(0,6),alias.slice(6)]));
+    const sameStyle = style.length >= 4 && (norm.includes(style) || vendorSKU);
     const sameColor = color.length >= 2 && norm.includes(color);
-    const sku = style.length >= 4 && color.length >= 2 && new RegExp('(?:^|[^A-Z0-9])'+style+'[ _./-]*'+color+'(?:$|[^A-Z0-9])').test(title.toUpperCase());
-    return {...x, title, exact:false, auto:sku, score:(sku ? 90 : sameStyle ? 50 : 0) + (sameColor ? 14 : 0) + (brand && norm.includes(brand) ? 5 : 0) + (16 - j) / 20 + i / 100};
+    const sku = vendorSKU || (style.length>=4 && color.length>=2 && fixed([style,color])) || (style.length>=4 && color.length>=3 && fixed([style]) && sameColor);
+    return {...x, title, style:sameStyle?query.style:'',color:sku?query.color:'',brand:alias?'PUMA':'',exact:false, auto:sku, score:(sku ? 90 : sameStyle ? 50 : 0) + (sameColor ? 14 : 0) + (brand && norm.includes(brand) ? 5 : 0) + (16 - j) / 20 + i / 100};
   }) : []);
-  return {found, services:['구글','네이버'].map(source => {
+  found.sort((a,b)=>b.score-a.score);
+  const enriched=await Promise.all(found.slice(0,5).map(x=>x.auto?enrichExternal(x,query):x));
+  return {found:[...enriched,...found.slice(5)], services:['구글','네이버'].map(source => {
     const index = providers.findIndex(([name]) => name === source);
     return {source, state:index < 0 ? 'missing' : settled[index].status === 'fulfilled' ? 'ok' : 'failed'};
   })};
@@ -189,23 +243,27 @@ async function search(url, env, request, ctx) {
   const query = {style:getParam('style',45),color:getParam('color',50),brand:getParam('brand',40),name:getParam('name',85),codes:/^\d{7}$/.test(code)?['101'+code]:/^\d{10}$/.test(code)?[code]:[], verifiedCode:getParam('qr',1)==='1'};
   if (!query.style && !query.name && !query.codes.length) return error('품번 또는 상품명을 입력해 주세요.');
   const bypass = getParam('fallback',1) === '1';
-  const cached = new Request(url.origin + '/internal/search-cache?' + new URLSearchParams({q:JSON.stringify(query),b:String(bypass)}));
+  const cached = new Request(url.origin + '/internal/search-v2?' + new URLSearchParams({q:JSON.stringify(query),b:String(bypass)}));
   const hit = await caches.default.match(cached);
   if (hit) return hit;
   if (!await allowed(env.SEARCH_LIMIT,request)) return error('잠시 후 다시 검색해 주세요.',429);
   const official = await officialSearch(query);
-  const exact = official.some(x => x.exact);
-  const fallback = !exact || bypass ? await fallbackSearch(query,env) : {found:[],services:[]};
+  const officialStyle=official.filter(x=>x.styleMatch);
+  const selectOne= !query.color && officialStyle.length>0 && new Set(officialStyle.map(x=>x.code)).size===1;
+  if(selectOne) for(const x of officialStyle) x.exact=true;
+  const hasUsefulOfficial=official.some(x=>x.exact || x.styleMatch && !query.color);
+  const fallback = !hasUsefulOfficial || bypass ? await fallbackSearch(query,env) : {found:[],services:[]};
   const pool = [...official, ...fallback.found].sort((a,b)=>b.score-a.score);
   const key = await signingKey(env);
   const seen = new Set();
   const candidates = [];
   for (const x of pool) {
     const original = safeImageURL(x.original) || safeImageURL(x.thumb);
-    if (!original || original.href.length > 2000 || seen.has(original.href)) continue;
-    seen.add(original.href);
+    const identity=x.code||original?.href;
+    if (!original || original.href.length > 2000 || seen.has(identity)) continue;
+    seen.add(identity);
     const thumb = safeImageURL(x.thumb);
-    candidates.push({title:x.title.slice(0,190), source:x.source, page:safeImageURL(x.page)?.href || '', style:x.style || '', color:x.color || '', brand:x.brand || '', exact:x.exact, auto:Boolean(x.auto), image:'/images/' + await makeToken(key,original.href,thumb?.href.length <= 2000 ? thumb.href : '')});
+    candidates.push({title:x.title.slice(0,190), source:x.source, page:safeImageURL(x.page)?.href || '', style:x.style || '', color:x.color || '', brand:x.brand || '', code:x.code||'', reg:x.reg??null, sale:x.sale??null, size:x.size||'', official:Boolean(x.official), externalData:Boolean(x.externalData), exact:x.exact, auto:Boolean(x.auto), image:'/images/' + await makeToken(key,original.href,thumb?.href.length <= 2000 ? thumb.href : '')});
     if (candidates.length === 10) break;
   }
   const result = json({candidates,services:fallback.services});
