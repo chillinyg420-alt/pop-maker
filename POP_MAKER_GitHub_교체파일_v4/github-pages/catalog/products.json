@@ -1,0 +1,96 @@
+{
+  "asOf": "2026-12-09",
+  "products": [
+    {
+      "style": "233321",
+      "code": "1010122536",
+      "color": "BBK",
+      "brand": "SKECHERS",
+      "title": "ARCH FIT SKECH-AIR (SLIP INS)",
+      "size": "250~290 (5)",
+      "reg": 139000,
+      "sale": 139000,
+      "page": "https://abcmart.a-rt.com/product/new?prdtNo=1010122536",
+      "source": "ABC마트",
+      "image": "catalog/photos/1010122536.jpg"
+    },
+    {
+      "style": "302297N",
+      "code": "1010116933",
+      "color": "PKMT",
+      "brand": "SKECHERS",
+      "title": "UNICORN CHARMER (SLIP INS)",
+      "size": "130~160 (10)",
+      "reg": 79000,
+      "sale": 79000,
+      "page": "https://abcmart.a-rt.com/product/new?prdtNo=1010116933",
+      "source": "ABC마트",
+      "image": "catalog/photos/1010116933.jpg"
+    },
+    {
+      "style": "FS263RU03X067",
+      "code": "1010130232",
+      "color": "101",
+      "brand": "FILA",
+      "title": "DECYPHER SHIELD LT",
+      "size": "230, 235, 240, 245, 250, 260, 270, 280",
+      "reg": 89900,
+      "sale": 71000,
+      "page": "https://abcmart.a-rt.com/product/new?prdtNo=1010130232",
+      "source": "ABC마트",
+      "image": "catalog/photos/1010130232.jpg"
+    },
+    {
+      "style": "IO2091",
+      "code": "1010130802",
+      "color": "009",
+      "brand": "NIKE",
+      "title": "JORDAN TRUNNER FLOW",
+      "size": "250, 255, 260, 265, 270, 275, 280, 285, 290, 300",
+      "reg": 99000,
+      "sale": 79000,
+      "page": "https://abcmart.a-rt.com/product/new?prdtNo=1010130802",
+      "source": "ABC마트",
+      "image": "catalog/photos/1010130802.jpg"
+    },
+    {
+      "style": "IV2501",
+      "code": "1010130750",
+      "color": "201",
+      "brand": "NIKE",
+      "title": "W NIKE P-6000 MM",
+      "size": "220~280 (5)",
+      "reg": 139000,
+      "sale": 111000,
+      "page": "https://abcmart.a-rt.com/product/new?prdtNo=1010130750",
+      "source": "ABC마트",
+      "image": "catalog/photos/1010130750.jpg"
+    },
+    {
+      "style": "U7405LZ",
+      "code": "1010131853",
+      "color": "5LZ",
+      "brand": "NEW BALANCE",
+      "title": "U7405LZ",
+      "size": "220~290 (5)",
+      "reg": 159000,
+      "sale": 159000,
+      "page": "https://abcmart.a-rt.com/product/new?prdtNo=1010131853",
+      "source": "ABC마트",
+      "image": "catalog/photos/1010131853.jpg"
+    },
+    {
+      "style": "W7117",
+      "code": "1010129658",
+      "color": "DOT BLACK",
+      "brand": "ABC SELECT",
+      "title": "W&L 4 MULE W",
+      "size": "230~250 (10)",
+      "reg": 69000,
+      "sale": 48000,
+      "page": "https://abcmart.a-rt.com/product/new?prdtNo=1010129658",
+      "source": "ABC마트",
+      "image": "catalog/photos/1010129658.jpg"
+    }
+  ]
+}
