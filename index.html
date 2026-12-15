@@ -167,6 +167,7 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
     <div class="pop-actions">
       <button type="button" class="btn sm primary" id="sharedRegister">행사 자료 등록</button>
       <button type="button" class="btn sm" id="sharedManage">등록 자료 관리</button>
+      <button type="button" class="btn sm" id="ghOpen">공동 저장소 연결</button>
       <input type="file" id="eventFiles" accept=".ppt,.pptx,image/jpeg,image/png,image/webp,image/avif" multiple hidden>
     </div>
     <p class="hint" style="margin:0">PPT는 행사 양식으로, 완성 이미지는 그대로 출력할 자료로 등록합니다.</p>
@@ -290,6 +291,25 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
   <div class="pop-actions" id="productLinks"></div>
 </dialog>
 
+<dialog class="pop-dialog" id="ghDialog" aria-labelledby="ghTitle">
+  <div class="pop-dialog-head"><h2 id="ghTitle">공동 저장소 연결</h2><button class="btn sm" type="button" data-close>닫기</button></div>
+  <p id="ghState" role="status"></p>
+  <div id="ghOff">
+    <p class="hint">공동 행사 이미지와 상품 사진 자동 검색은 GitHub 비공개 저장소를 씁니다. 기기마다 한 번만 연결하면 됩니다. 관리자에게 받은 <b>연결 링크</b>를 열면 자동으로 연결되고, 열쇠를 직접 붙여 넣어도 됩니다.</p>
+    <div class="pop-actions">
+      <input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_ 으로 시작하는 열쇠" style="flex:1;min-width:220px">
+      <button type="button" class="btn primary" id="ghConnect">연결</button>
+    </div>
+  </div>
+  <div id="ghOn" hidden>
+    <p class="hint">다른 매장 기기에는 아래 버튼으로 <b>연결 링크</b>를 보내세요. 링크를 열면 그 기기도 바로 연결됩니다. 이 링크로는 공동 행사와 상품 사진을 올리고 지울 수 있으니 매장 단톡방처럼 직원만 있는 곳에만 보내 주세요. 사이트 코드는 바꿀 수 없습니다.</p>
+    <div class="pop-actions">
+      <button type="button" class="btn primary" id="ghShare">연결 링크 보내기</button>
+      <button type="button" class="btn" id="ghOffBtn">이 기기 연결 해제</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="pop-dialog" id="exportDialog" aria-labelledby="exportTitle">
   <div class="pop-dialog-head"><h2 id="exportTitle">POP 공유·내보내기</h2><button class="btn sm" type="button" data-close>닫기</button></div>
   <p id="exportStatus" role="status"></p>
@@ -301,9 +321,10 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 </dialog>
 
 <script src="brands.js?v=20261113"></script>
-<script src="pop-config.js?v=20261209-2"></script>
+<script src="pop-config.js?v=20261215-2"></script>
+<script src="pop-github.js?v=20261215-2"></script>
 <script src="pop-tools.js?v=20261215-1"></script>
-<script src="pop-ui.js?v=20261215-1"></script>
+<script src="pop-ui.js?v=20261215-2"></script>
 <script src="pop-pricelist.js?v=20261215-1"></script>
 <script>
 const BRANDS = window.POP_BRANDS || [];
@@ -451,6 +472,7 @@ const imgMemo = new Map();
 function loadImg(url){
   if(!url) return Promise.resolve(null);
   if(imgMemo.has(url)) return imgMemo.get(url);
+  if(url.startsWith('gh:')){ const p=(window.PopGitHub?PopGitHub.blobURL(url):Promise.reject()).then(loadImg).catch(()=>null); imgMemo.set(url,p); return p; }
   const im=new Image(); if(/^https?:/.test(url)) im.crossOrigin='anonymous'; im.src=url; const p=im.decode().then(()=>(im.naturalWidth?im:null)).catch(()=>null); imgMemo.set(url,p); return p;
 }
 function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
@@ -1026,7 +1048,7 @@ function renderEvPanel(){
       <input value="${esc(e.name)}" data-evname="${e.id}" aria-label="행사 이름" style="flex:1;min-width:160px">
       <span class="hint">${e.pending?'공동 게시 대기':e.published?'공동 게시':'이 기기에 보관'}</span>
       <button type="button" class="btn sm" data-evadd="${e.id}">PPT 추가</button>
-      ${apiBase && (!e.published || e.pending)?`<button type="button" class="btn sm primary" data-publish="${e.id}">공동 게시</button>`:''}
+      ${serviceOn && (!e.published || e.pending)?`<button type="button" class="btn sm primary" data-publish="${e.id}">공동 게시</button>`:''}
       ${!e.published && !e.token && owned.some(x=>x!==e&&!x.published&&!x.token)?`<select data-evmerge="${e.id}" aria-label="다른 행사와 합치기"><option value="">다른 행사 합치기…</option>${owned.filter(x=>x!==e&&!x.published&&!x.token).map(x=>`<option value="${x.id}">「${esc(x.name)}」을(를) 여기로 합치기</option>`).join('')}</select>`:''}
       <button type="button" class="btn sm" data-evdel="${e.id}">행사 삭제</button>
     </div>

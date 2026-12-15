@@ -8,7 +8,13 @@ const apiBase = (() => {
   } catch {}
   return '';
 })();
+// Cloudflare 서버 주소가 없으면 GitHub 비공개 저장소 연결(pop-github.js)을 쓴다
+const ghStore = !apiBase && window.PopGitHub?.ready() ? window.PopGitHub : null;
+const serviceOn = Boolean(apiBase || ghStore);
+const asset = p => /^(blob:|data:|https?:)/.test(p||'') ? p : apiBase+p;
+const slowNote = () => ghStore ? ' 처음 찾는 상품은 30초~1분 걸립니다.' : '';
 async function api(path, options={}) {
+  if(ghStore) return ghStore.request(path,options);
   if(!apiBase) throw new Error('공동 서비스 주소가 설정되지 않았습니다.');
   const response=await fetch(apiBase+path,{signal:AbortSignal.timeout(45_000),...options});
   if(!response.ok){
@@ -19,7 +25,7 @@ async function api(path, options={}) {
 }
 const eventPath = id => '/events/'+encodeURIComponent(id);
 function remoteEvent(ev){
-  return {...ev,remote:true,imgs:ev.imgs.map(x=>({...x,data:apiBase+eventPath(ev.id)+'/'+encodeURIComponent(x.id)+'?v='+ev.updated}))};
+  return {...ev,remote:true,imgs:ev.imgs.map(x=>({...x,data:ghStore?'gh:events/'+ev.id+'/'+x.id+'.jpg':apiBase+eventPath(ev.id)+'/'+encodeURIComponent(x.id)+'?v='+ev.updated}))};
 }
 let eventCursor='', refreshingEvents=false;
 function drawShared(){
@@ -53,7 +59,7 @@ function drawShared(){
 async function refreshShared(append=false){
   if(refreshingEvents) return;
   const status=byId('sharedStatus');
-  if(!apiBase){ status.textContent='공동 저장 서비스 연결이 필요합니다. 등록한 행사는 이 기기에 보관됩니다.'; drawShared(); return; }
+  if(!serviceOn){ status.textContent='공동 저장소 연결이 필요합니다. 연결 전 등록한 행사는 이 기기에만 보관됩니다.'; drawShared(); return; }
   refreshingEvents=true;
   status.textContent='공동 행사 목록을 불러오는 중입니다.';
   try{
@@ -87,7 +93,7 @@ async function refreshShared(append=false){
 }
 const eventWrites=new Map();
 async function publishEvent(ev){
-  if(!apiBase){ drawShared(); return false; }
+  if(!serviceOn){ drawShared(); return false; }
   if(!ev.token){ ev.token=crypto.randomUUID(); await saveEvents(); }
   const snapshot={name:ev.name,imgs:ev.imgs.map(x=>({...x}))};
   const task=(eventWrites.get(ev.id)||Promise.resolve()).catch(()=>{}).then(async()=>{
@@ -161,7 +167,7 @@ byId('sharedMore').onclick=()=>refreshShared(true);
 byId('sharedManage').onclick=()=>openEvPanel(byId('evPanel').hidden);
 let lastSharedFocus=0;
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden && apiBase && Date.now()-lastSharedFocus>45_000){
+  if(!document.hidden && serviceOn && Date.now()-lastSharedFocus>45_000){
     lastSharedFocus=Date.now(); void refreshShared();
   }
 });
@@ -178,7 +184,7 @@ async function searchProducts(it, fallback=false){
   return (await api('/search?'+productParams(it,fallback))).json();
 }
 async function readProductImage(candidate){
-  const blob=await (await api(candidate.image)).blob();
+  const blob=await (await (/^(blob:|data:)/.test(candidate.image)?fetch(candidate.image):api(candidate.image))).blob();
   return fileToDataURL(blob,1500,true);
 }
 async function putProductImage(it, candidate, searched){
@@ -232,7 +238,7 @@ async function openProductSearch(it, fallback=false){
     links.append(a);
   }
   if(!dialog.open) dialog.showModal();
-  status.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.';
+  status.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.'+slowNote();
   const still=()=>dialog.open && request===productRequest;
   try{
     const result=await searchProducts(it,fallback);
@@ -253,7 +259,7 @@ async function openProductSearch(it, fallback=false){
     status.textContent=(result.candidates.length?'품번과 컬러를 확인해 사용할 후보를 선택하세요.':'일치하는 상품 이미지를 찾지 못했습니다.')+(warnings.length?' · '+warnings.join(' · '):'');
     for(const c of result.candidates){
       const card=document.createElement('div'); card.className='pop-result';
-      const img=document.createElement('img'); img.src=apiBase+c.image; img.loading='lazy'; img.alt=c.title;
+      const img=document.createElement('img'); img.src=asset(c.image); img.loading='lazy'; img.alt=c.title;
       const title=document.createElement('span'); title.textContent=c.title;
       const info=document.createElement(c.page?'a':'small');
       info.textContent=c.source+(c.exact?' · 일치':'');
@@ -273,7 +279,7 @@ async function openProductSearch(it, fallback=false){
   }catch(e){ if(still()) status.textContent=e.message; }
 }
 async function autoImage(it){
-  if(!apiBase || !(it.style || it.name || it.code)) return false;
+  if(!serviceOn || !(it.style || it.name || it.code)) return false;
   const searched=String(productParams(it));
   try{
     const result=await searchProducts(it);
@@ -328,9 +334,9 @@ async function readLabels(files){
     for(const it of items.filter(x=>x.example)) if(added.length) pickedItems.delete(it.id);
     if(added.length) items=items.filter(x=>!x.example);
     renderList(); save();
-    if(apiBase){
+    if(serviceOn){
       let done=0;
-      progress.textContent=`0 / ${added.length} · 상품 이미지 검색 중`;
+      progress.textContent=`0 / ${added.length} · 상품 이미지 검색 중`+slowNote();
       const pending=added.slice();
       const next=async()=>{
         while(pending.length){
@@ -339,11 +345,11 @@ async function readLabels(files){
           progress.textContent=`${++done} / ${added.length} · 상품 이미지 확인`;
         }
       };
-      await Promise.all(Array.from({length:Math.min(3,pending.length)},next));
+      await Promise.all(Array.from({length:Math.min(ghStore?20:3,pending.length)},next));
     }
     renderList(); save();
     const images=added.filter(it=>it.photo).length, review=added.filter(it=>it.labelReview.length).length;
-    progress.textContent=`출력 목록 ${added.length}개 추가 · 이미지 ${images}개 삽입 · 확인 필요 ${review}개`+(!apiBase?' · 자동 이미지 검색은 서비스 연결 후 사용할 수 있습니다.':'')+(failures.length?' · 읽기 실패 '+failures.join(' / '):'');
+    progress.textContent=`출력 목록 ${added.length}개 추가 · 이미지 ${images}개 삽입 · 확인 필요 ${review}개`+(!serviceOn?' · 자동 이미지 검색은 공동 저장소 연결 후 사용할 수 있습니다.':'')+(failures.length?' · 읽기 실패 '+failures.join(' / '):'');
   }catch(e){ progress.textContent=e.message; }
   finally { await ocr?.close().catch(()=>{}); pick.disabled=take.disabled=false; readingLabels=false; }
 }
@@ -393,7 +399,7 @@ function showManualChoices(candidates,version){
   manualChoices.replaceChildren();
   for(const c of candidates.slice(0,8)){
     const button=document.createElement('button'); button.type='button'; button.className='btn pop-result';
-    const image=document.createElement('img'); image.alt=''; image.src=apiBase+c.image; image.loading='lazy';
+    const image=document.createElement('img'); image.alt=''; image.src=asset(c.image); image.loading='lazy';
     const title=document.createElement('span'); title.textContent=[c.title,c.color,c.source].filter(Boolean).join(' · ');
     button.append(image,title);
     button.onclick=async()=>{
@@ -433,11 +439,11 @@ async function runManualSearch(){
   const input=manualStyle.value.trim();
   if(PopTools.norm(input).length<4){ manualStatus.textContent='스타일번호 또는 상품코드를 입력하세요.'; return; }
   if(fillFromPriceList(input)) return;
-  if(!apiBase){ manualStatus.textContent='상품 검색 서비스 연결이 필요합니다. 정보는 직접 입력할 수 있습니다.'; return; }
+  if(!serviceOn){ manualStatus.textContent='상품 검색은 공동 저장소 연결 후 쓸 수 있습니다. 정보는 직접 입력할 수 있습니다.'; return; }
   clearManualSelection();
   const version=manualVersion;
   byId('manualSearch').disabled=true; manualBusy=true;
-  manualStatus.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.';
+  manualStatus.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.'+slowNote();
   try{
     const isProductCode=/^(?:0\d{6}|101\d{7})$/.test(input);
     const result=await searchProducts({style:isProductCode?'':input,code:isProductCode?input:'',qrVerified:isProductCode});
@@ -471,7 +477,7 @@ byId('manualForm').addEventListener('submit',async e=>{
   items=items.filter(x=>!x.example);
   const it=addItem({style:data?.style||g('m_style'),code:data?.code||'',name:data?.title||'',labelBrand:data?.brand||'',brand:Number(g('m_brand')),color:g('m_color'),size:g('m_size'),reg:g('m_reg'),sale:g('m_sale'),photo:image||null,imageSource:image?data?.source||'':'',imagePage:image?data?.page||'':''});
   if(image) await kvPut('photos',it.id,image);
-  else if(apiBase){ void autoImage(it).then(added=>{if(added){ renderList(); toast('상품 이미지를 추가했습니다.'); }}); }
+  else if(serviceOn){ void autoImage(it).then(added=>{if(added){ renderList(); toast('상품 이미지를 추가했습니다.'); }}); }
   clearTimeout(manualTimer); clearManualSelection();
   [manualStyle,...manualFields.map(byId)].forEach(el=>{el.value='';});
   manualStatus.textContent='품번을 입력하면 상품 정보와 사진을 찾습니다.';
@@ -577,3 +583,39 @@ byId('exportDownload').onclick=async()=>{
   }catch(e){ exportStatus.textContent=e.message; }
   finally{ if(exportDialog.open && files[0]===exportFiles[0]) button.disabled=false; }
 };
+// ── 공동 저장소(GitHub 비공개 저장소) 연결 화면 ──
+(()=>{
+  const gh=window.PopGitHub, dlg=byId('ghDialog');
+  if(!gh || !dlg || apiBase){ byId('ghOpen')?.remove(); return; }
+  const draw=()=>{
+    const on=gh.ready();
+    byId('ghOn').hidden=!on; byId('ghOff').hidden=on;
+    byId('ghState').textContent=on?'✓ 이 기기는 공동 저장소에 연결되어 있습니다.':'이 기기는 아직 연결되지 않았습니다.';
+    byId('ghOpen').textContent=on?'공동 저장소 연결됨 ✓':'공동 저장소 연결';
+  };
+  byId('ghOpen').onclick=()=>{ draw(); dlg.showModal(); };
+  byId('ghConnect').onclick=async()=>{
+    const b=byId('ghConnect'); b.disabled=true; byId('ghState').textContent='열쇠를 확인하는 중입니다.';
+    try{
+      await gh.connect(byId('ghToken').value); byId('ghToken').value='';
+      byId('ghState').textContent='✓ 연결했습니다. 화면을 새로 불러옵니다.';
+      setTimeout(()=>location.reload(),700);
+    }catch(e){ byId('ghState').textContent=e.message; b.disabled=false; }
+  };
+  byId('ghToken').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); byId('ghConnect').click(); } });
+  byId('ghShare').onclick=async()=>{
+    const url=gh.link();
+    if(navigator.share){
+      try{ await navigator.share({title:'POP MAKER 공동 저장소 연결',text:'POP MAKER 공동 저장소 연결 링크 (직원만)',url}); return; }
+      catch(e){ if(e.name==='AbortError') return; }
+    }
+    try{ await navigator.clipboard.writeText(url); toast('연결 링크를 복사했습니다. 매장 단톡방에 붙여 넣어 주세요.'); }
+    catch{ window.prompt('아래 링크를 복사해 주세요.',url); }
+  };
+  byId('ghOffBtn').onclick=()=>{
+    if(!confirm('이 기기의 공동 저장소 연결을 해제할까요?')) return;
+    gh.disconnect(); location.reload();
+  };
+  draw();
+  if(window.__popGhJustConnected) setTimeout(()=>toast('공동 저장소에 연결했습니다.'),300);
+})();

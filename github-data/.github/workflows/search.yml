@@ -1,0 +1,27 @@
+name: 상품 이미지 검색
+# POP MAKER가 상품 사진을 찾을 때 이 작업을 부릅니다 (아트닷컴·그랜드스테이지 > 구글 > 네이버)
+on:
+  workflow_dispatch:
+    inputs:
+      queries:
+        description: 찾을 상품 목록 (POP MAKER가 자동으로 채움)
+        required: true
+permissions:
+  contents: write
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: 상품 찾기
+        run: node scripts/search.mjs
+        env:
+          QUERIES: ${{ inputs.queries }}
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
