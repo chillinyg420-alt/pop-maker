@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>probe</title><pre id="o">running...</pre>
+<script>
+const o=document.getElementById('o'); const log=s=>{o.textContent+='\n'+s;};
+async function t(name,url,opts={}){
+  try{const r=await fetch(url,{mode:'cors',credentials:'omit',...opts,signal:AbortSignal.timeout(12000)});
+    const txt=await r.text(); log(name+' OK '+r.status+' len='+txt.length+' :: '+txt.slice(0,300).replace(/\s+/g,' '));}
+  catch(e){log(name+' FAIL '+e.name+' '+e.message);}
+}
+function img(name,url){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{try{const c=document.createElement('canvas');c.width=10;c.height=10;c.getContext('2d').drawImage(im,0,0,10,10);c.toDataURL();log(name+' IMG CORS OK '+im.naturalWidth)}catch(e){log(name+' IMG tainted')}res()};
+  im.onerror=()=>{log(name+' IMG load error (cors anonymous)');const j=new Image();j.onload=()=>{log(name+' IMG no-cors loads '+j.naturalWidth);res()};j.onerror=()=>{log(name+' IMG fails even no-cors');res()};j.src=url};im.src=url;});}
+(async()=>{
+  await t('abc info','https://abcmart.a-rt.com/product/info?prdtNo=1010122536&searchCouponYn=N',{headers:{'Accept':'application/json'}});
+  await t('abc info plain','https://abcmart.a-rt.com/product/info?prdtNo=1010122536&searchCouponYn=N');
+  await t('gs info plain','https://grandstage.a-rt.com/product/info?prdtNo=1010122536&searchCouponYn=N');
+  await t('abc page','https://abcmart.a-rt.com/product/new?prdtNo=1010122536');
+  await t('abc search','https://abcmart.a-rt.com/display/search-word/result-total/list?searchWord=233321&page=1&perPage=20&tabGubun=total&searchPageGubun=product&channel=10001&channel=10002');
+  await t('naver img api','https://openapi.naver.com/v1/search/image?query=233321');
+  await t('ghapi','https://api.github.com/repos/chillinyg420-alt/pop-maker');
+  await t('raw gh','https://raw.githubusercontent.com/chillinyg420-alt/pop-maker/main/pop-config.js');
+  await img('a-rt img','https://image.a-rt.com/art/product/2025/01/18587_1736230848232.jpg');
+  log('DONE');
+})();
+</script>
