@@ -176,6 +176,7 @@ function search() {
   }).join('') : '<div class="empty">검색 결과가 없습니다.</div>';
   $('xlsHint').textContent = total > 60 ? `${total.toLocaleString()}건 중 60건 표시 · 검색어를 더 넣으면 좁혀집니다` : total ? `${total}건` : '';
   box.querySelectorAll('input[data-i]').forEach(c => c.onchange = () => { c.checked ? picked.add(+c.dataset.i) : picked.delete(+c.dataset.i); pickUI(); });
+  pickUI();
 }
 function pickUI() {
   const shown = [...$('xlsResults').querySelectorAll('input[data-i]')];
