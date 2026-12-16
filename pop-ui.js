@@ -209,6 +209,11 @@ async function putProductImage(it, candidate, searched){
     if(candidate.style && candidate.color) it.labelReview=it.labelReview?.filter(v=>v!=='품번·컬러 확인') || [];
     if(it.labelBrand) it.labelReview=it.labelReview?.filter(v=>v!=='브랜드 확인') || [];
   }
+  // 가격표 사진에서 정상가를 못 읽었으면 같은 상품의 온라인몰 정상가로 채우고 확인 표시를 단다 (0원 출력 방지)
+  if(candidate.exact && !toNum(it.reg) && toNum(candidate.reg)){
+    it.reg=String(toNum(candidate.reg));
+    it.labelReview=[...(it.labelReview||[]).filter(v=>v!=='가격 확인' && v!=='정상가·행사가 확인'),'정상가는 온라인몰 값 · 매장 가격 확인'];
+  }
   await kvPut('photos',it.id,photo); save();
 }
 function lookupLinks(it){
