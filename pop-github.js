@@ -167,7 +167,7 @@
     const norm = s => s.toUpperCase().replace(/[^A-Z0-9가-힣]/g, '');
     const id = (await sha256(JSON.stringify([norm(q.style), norm(q.color), q.code.replace(/\D/g, ''), q.style || q.code ? '' : norm(q.name), q.fallback]))).slice(0, 32);
     const path = 'products/q/' + id + '.json';
-    const fresh = r => r && (r.candidates?.length ? Date.now() - r.at < 60 * DAY : Date.now() - r.at < DAY);
+    const fresh = r => r && !r.retry && (r.candidates?.length ? Date.now() - r.at < 60 * DAY : Date.now() - r.at < DAY);
     let {data} = await readJSON(path);
     if (!fresh(data)) {
       const asked = Date.now();
@@ -181,6 +181,7 @@
       }
       if (!data) throw fail(504, '상품 검색이 늦어지고 있습니다. 잠시 후 다시 시도해 주세요.');
     }
+    if (data.retry && !data.candidates?.length) throw fail(503, '쇼핑몰이 잠시 응답하지 않았습니다. 잠시 후 이미지 검색을 다시 눌러 주세요.');
     const candidates = [];
     for (const c of data.candidates || []) {
       try { candidates.push({...c, image: await blobURL(c.image)}); } catch {}
