@@ -95,7 +95,11 @@ async function openProductSearch(it, fallback=false){
     links.append(a);
   }
   if(!dialog.open) dialog.showModal();
-  if(!serviceOn){ status.textContent='미리 저장된 사진이 없는 상품입니다. 아래 사이트에서 사진을 저장한 뒤 "파일 선택"으로 넣어 주세요.'; return; }
+  if(!serviceOn){
+    status.textContent='미리 저장된 사진을 찾는 중입니다.';
+    if(it.code && await window.PopPrice?.attachPhoto?.(it)){ if(request===productRequest) dialog.close(); renderList(); toast('미리 저장된 상품 사진을 넣었습니다.'); return; }
+    if(request!==productRequest) return;
+    status.textContent='미리 저장된 사진이 없는 상품입니다. 아래 사이트에서 사진을 저장한 뒤 "파일 선택"으로 넣어 주세요.'; return; }
   status.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.'+slowNote();
   const still=()=>dialog.open && request===productRequest;
   try{
