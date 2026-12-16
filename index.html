@@ -8,7 +8,6 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 /* Layout: 매장 직원용 3단계 작업대 — ①상품 추가 ②출력 목록(미리보기 카드) ③하단 고정 출력 바 */
@@ -72,6 +71,7 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .xls-row input{width:20px;height:20px}
 .xls-main{min-width:0}
 .xls-main small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xls-row .pic{font-size:11px;color:var(--muted)}
 .xls-price{display:grid;justify-items:end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .xls-price s{color:var(--muted);font-size:12px}
 .list{display:grid;gap:12px}
@@ -191,7 +191,7 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
       <h2 id="h-add"><span class="n">2</span>상품 추가</h2>
       <div class="seg" role="group" aria-label="입력 방식">
         <button id="tabPhoto" aria-pressed="false">가격표 사진</button>
-        <button id="tabXls" aria-pressed="false">매장 엑셀</button>
+        <button id="tabWeek" aria-pressed="false">이번 주 상품</button>
         <button id="tabManual" aria-pressed="true">품번 입력</button>
       </div>
     </div>
@@ -207,25 +207,20 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
       <div class="pop-progress" id="labelProgress" role="status" hidden></div>
     </div>
 
-    <div id="paneXls" hidden style="display:grid;gap:10px">
-      <input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" hidden>
-      <div class="drop" id="xlsDrop" tabindex="0" role="button" aria-label="매장 가격표 엑셀 파일 선택">
-        <strong>매장 가격표 엑셀 올리기</strong>
-        <span>눌러서 파일 선택 또는 끌어다 놓기 · 사내 시스템 「Shoe Card 출력」 엑셀이나 직접 정리한 엑셀</span>
-        <span style="font-size:12px">「상품코드」나 「스타일」 열, 「판매가」나 「정상가」 열이 있으면 읽습니다 · 이 기기에만 보관되고 다른 매장과 공유되지 않습니다</span>
-      </div>
-      <div class="status" id="xlsStatus">아직 가격표를 올리지 않았습니다. 올려 두면 사진 인식과 품번 입력도 이 목록으로 빈칸을 채웁니다.</div>
-      <div id="xlsSearch" hidden style="display:grid;gap:10px">
+    <div id="paneWeek" hidden style="display:grid;gap:10px">
+      <div class="status" id="wkStatus">이번 주 상품 목록을 불러오는 중입니다.</div>
+      <div id="wkSearch" hidden style="display:grid;gap:10px">
         <div class="searchrow">
-          <input id="xlsQ" type="search" placeholder="상품코드 · 스타일 · 상품명 · 컬러 (예: IV2501 BLACK)" autocomplete="off" spellcheck="false">
-          <select id="xlsBrand" aria-label="브랜드로 좁히기"><option value="">전체 브랜드</option></select>
+          <select id="wkStore" aria-label="재고를 볼 매장"><option value="">대경 전체 재고</option></select>
+          <select id="wkBrand" aria-label="브랜드로 좁히기"><option value="">전체 브랜드</option></select>
         </div>
+        <input id="wkQ" type="search" placeholder="상품코드 · 스타일 · 상품명 · 컬러 (예: IV2501 BLACK)" autocomplete="off" spellcheck="false">
         <div class="pop-actions">
-          <button class="btn sm" type="button" id="xlsAll">보이는 상품 모두 선택</button>
-          <button class="btn sm primary" type="button" id="xlsAdd" disabled>선택한 상품 목록에 추가</button>
-          <span class="hint" id="xlsHint"></span>
+          <button class="btn sm" type="button" id="wkAll">보이는 상품 모두 선택</button>
+          <button class="btn sm primary" type="button" id="wkAdd" disabled>선택한 상품 목록에 추가</button>
+          <span class="hint" id="wkHint"></span>
         </div>
-        <div id="xlsResults" class="xls-list"></div>
+        <div id="wkResults" class="xls-list"></div>
       </div>
     </div>
 
@@ -325,7 +320,7 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 <script src="pop-github.js?v=20261216-1"></script>
 <script src="pop-tools.js?v=20261215-1"></script>
 <script src="pop-ui.js?v=20261216-1"></script>
-<script src="pop-pricelist.js?v=20261215-1"></script>
+<script src="pop-weekly.js?v=20261216-1"></script>
 <script>
 const BRANDS = window.POP_BRANDS || [];
 const EMU_W = 10691813, EMU_H = 7559675;
@@ -1210,10 +1205,10 @@ document.getElementById('clearAll').onclick=()=>{
 };
 
 /* ---------- 상품 추가 ---------- */
-const TABS=[['tabManual','paneManual'],['tabPhoto','panePhoto'],['tabXls','paneXls']];
+const TABS=[['tabManual','paneManual'],['tabPhoto','panePhoto'],['tabWeek','paneWeek']];
 function setTab(n){ TABS.forEach(([b,p],i)=>{ document.getElementById(b).setAttribute('aria-pressed',i===n); document.getElementById(p).hidden=i!==n; }); }
 TABS.forEach(([b],i)=>document.getElementById(b).onclick=()=>setTab(i));
-// 휴대폰은 사진 탭, PC는 엑셀 탭부터 보여 준다
+// 휴대폰은 사진 탭, PC는 이번 주 상품 탭부터 보여 준다
 setTab(matchMedia('(pointer:coarse)').matches?1:2);
 function overlay(msg,sub){ const o=document.createElement('div'); o.className='overlay'; o.innerHTML=`<div class="box">${esc(msg)}<small>${esc(sub||'')}</small></div>`; document.body.appendChild(o); return o; }
 

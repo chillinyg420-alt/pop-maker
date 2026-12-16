@@ -284,6 +284,7 @@ async function openProductSearch(it, fallback=false){
   }catch(e){ if(still()) status.textContent=e.message; }
 }
 async function autoImage(it){
+  if(it.code && await window.PopPrice?.attachPhoto?.(it)) return true;
   if(!serviceOn || !(it.style || it.name || it.code)) return false;
   const searched=String(productParams(it));
   try{
@@ -296,22 +297,21 @@ async function autoImage(it){
   return false;
 }
 let readingLabels=false;
-// 매장 엑셀 가격표에 같은 상품코드가 있으면 품번·컬러·상품명·브랜드는 엑셀 값을 쓰고,
-// 가격은 가격표에 인쇄된 값을 그대로 두되 비었을 때만 채우고 다르면 확인 표시를 단다
+// 이번 주 상품 목록(가격표+매장 재고)에 같은 상품이 있으면 품번·컬러·상품명·브랜드는 목록 값을 쓴다.
+// 상품코드를 못 읽었으면 품번+컬러가 하나로 맞을 때 그 상품으로 본다.
+// 가격: 사진에서 못 읽었으면 이번 주 가격으로 채우고, 읽은 가격이 다르면 확인 표시를 단다.
 function withPriceList(product,reviews,brand){
-  const hit=product.code && window.PopPrice?.byCode(product.code);
+  const P=window.PopPrice;
+  const hit=P && ((product.code && P.byCode(product.code)) || P.byStyleColor?.(product.style,product.color));
   if(!hit) return {product,reviews,brand};
-  const L=PopPrice.toItem(hit), next={...product};
+  const L=P.toItem(hit), next={...product};
   let list=reviews.filter(r=>r!=='품번·컬러 확인' && r!=='브랜드 확인');
-  next.style=L.style||next.style; next.color=L.color||next.color; next.name=L.name||next.name;
+  next.code=L.code||next.code; next.style=L.style||next.style; next.color=L.color||next.color; next.name=L.name||next.name;
   if(L.labelBrand){ next.brand=L.labelBrand; brand=L.brand; }
   if(!next.size && L.size){ next.size=L.size; list=list.filter(r=>r!=='사이즈 범위·단위 확인'); }
   const priceFlag=r=>r==='가격 확인'||r==='정상가·행사가 확인';
-  if(!next.reg){ next.reg=L.reg; next.sale=L.sale; list=list.filter(r=>!priceFlag(r)); list.push('가격은 엑셀 값 · 확인'); }
-  else if(String(next.reg)!==String(L.reg) || String(next.sale||'')!==String(L.sale||'')){
-    if(list.some(priceFlag)){ next.reg=L.reg; next.sale=L.sale; list=list.filter(r=>!priceFlag(r)); list.push('가격은 엑셀 값 · 확인'); }
-    else list.push('가격표와 엑셀 가격 다름 · 확인');
-  }
+  if(!toNum(next.reg) || list.some(priceFlag)){ next.reg=L.reg; next.sale=L.sale; list=list.filter(r=>!priceFlag(r)); }
+  else if(String(toNum(next.reg))!==String(L.reg) || String(toNum(next.sale)||'')!==String(L.sale||'')) list.push('매장 가격표와 이번 주 가격 다름 · 확인');
   return {product:next,reviews:list,brand};
 }
 async function readLabels(files){
@@ -416,21 +416,21 @@ function showManualChoices(candidates,version){
     manualChoices.append(button);
   }
 }
-// 매장 엑셀 가격표에서 먼저 찾는다 (이 기기에 올린 목록)
+// 이번 주 상품 목록(가격표+매장 재고)에서 먼저 찾는다
 function fillFromPriceList(input){
   const hits=window.PopPrice?.byStyle(input)||[];
   if(!hits.length) return false;
   const fill=d=>{
     const L=PopPrice.toItem(d);
     manualChoices.replaceChildren();
-    manualProduct={style:L.style,code:L.code,title:L.name,brand:L.labelBrand,source:'매장 엑셀'};
+    manualProduct={style:L.style,code:L.code,title:L.name,brand:L.labelBrand,source:'이번 주 가격표'};
     byId('m_brand').value=L.brand; byId('m_color').value=L.color; byId('m_size').value=L.size;
     byId('m_reg').value=L.reg; byId('m_sale').value=L.sale;
-    manualStatus.textContent='매장 엑셀에서 채웠습니다 · '+[L.labelBrand,L.name].filter(Boolean).join(' ')+(L.size?'':' · 사이즈는 직접 입력');
+    manualStatus.textContent='이번 주 가격표에서 채웠습니다 · '+[L.labelBrand,L.name].filter(Boolean).join(' ')+(L.size?'':' · 사이즈는 직접 입력');
   };
   if(hits.length===1){ fill(hits[0]); return true; }
   clearManualSelection();
-  manualStatus.textContent=`매장 엑셀에 ${hits.length}개 있습니다. 컬러를 골라 주세요.`;
+  manualStatus.textContent=`이번 주 가격표에 ${hits.length}개 있습니다. 컬러를 골라 주세요.`;
   for(const d of hits){
     const b=document.createElement('button'); b.type='button'; b.className='btn sm';
     b.textContent=[d.style,d.color,won(d.sale&&d.sale<d.reg?d.sale:d.reg)+'원'].filter(Boolean).join(' · ');
