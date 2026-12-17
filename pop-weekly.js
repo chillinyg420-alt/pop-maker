@@ -80,16 +80,15 @@ function apply(list, photos) {
   const ssel = $('wkStore'), saved = localStorage.getItem(STORE_KEY) || '';
   ssel.innerHTML = '<option value="">대경 전체 재고</option>' + STORES.map((s, i) => `<option value="${esc(s.c)}">${esc(s.n)}</option>`).join('');
   ssel.value = STORES.some(s => s.c === saved) ? saved : '';
-  $('wkSearch').hidden = false;
   search();
 }
 function niceDate(t) { const m = String(t || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? `${+m[2]}월 ${+m[3]}일` : String(t || ''); }
 function status(kind, msg) {
   const el = $('wkStatus');
-  if (kind === 'none') { el.textContent = '아직 이번 주 상품 목록이 없습니다. 지역 담당자가 가격표와 재고를 올리면 여기에 보입니다.'; return; }
-  if (kind === 'error') { el.innerHTML = `<span style="color:var(--accent);font-weight:700">목록을 불러오지 못했습니다</span> ${esc(msg)}`; return; }
+  if (kind === 'none') { el.textContent = '아직 이번 주 상품 목록이 없습니다. 아래 "직접 입력"으로 넣을 수 있습니다.'; return; }
+  if (kind === 'error') { el.innerHTML = `<span style="color:var(--accent);font-weight:700">목록을 불러오지 못했습니다</span> ${esc(msg)} · 아래 "직접 입력"으로 넣을 수 있습니다.`; return; }
   const ready = DATA.filter(d => PHOTOS[d.code] && typeof PHOTOS[d.code] === 'string').length;
-  el.innerHTML = `<span class="ok">✓ ${esc(niceDate(META.date))} 가격표 · 재고 있는 상품 ${DATA.length.toLocaleString()}개</span><span>사진 준비 ${ready.toLocaleString()}개${ready < DATA.length ? ' · 사진이 없는 상품은 직접 사진을 넣어 주세요' : ''}</span>`;
+  el.innerHTML = `<span class="ok">✓ ${esc(niceDate(META.date))} 가격표</span><span>재고 있는 상품 ${DATA.length.toLocaleString()}개 · 사진 ${ready.toLocaleString()}개</span>`;
 }
 
 /* ---------- 검색·선택 ---------- */
@@ -101,8 +100,6 @@ function toItem(d) {
 }
 async function add(list) {
   if (!list.length) return;
-  for (const x of items.filter(x => x.example)) pickedItems.delete(x.id);
-  items = items.filter(x => !x.example);
   const settings = {...DEF};
   const added = list.map(i => addItem({...settings, ...toItem(DATA[i])}, true));
   renderList(); save();
@@ -110,13 +107,14 @@ async function add(list) {
   // 미리 저장한 사진을 바로 넣고, 없는 상품만 검색한다
   let n = 0;
   for (const it of added) {
-    if (await attachPhoto(it)) { n++; if (n % 4 === 0) renderList(); continue; }
-    if (serviceOn) void autoImage(it).then(ok => { if (ok) renderList(); });
+    if (await attachPhoto(it)) { n++; if (n % 4 === 0) renderList(); }
   }
   renderList();
 }
+// 매장 상품코드 7자리, 온라인몰 10자리(101·102+7자리) 어느 쪽으로 쳐도 찾게
+const termKey = t => /^10[12]\d{7}$/.test(t) ? t.slice(3) : t;
 function search() {
-  const terms = $('wkQ').value.toLowerCase().split(/\s+/).filter(Boolean), bf = $('wkBrand').value, si = storeIndex();
+  const raw = $('wkQ').value.trim(), terms = raw.toLowerCase().split(/\s+/).filter(Boolean).map(termKey), bf = $('wkBrand').value, si = storeIndex();
   const out = []; let total = 0;
   for (let i = 0; i < DATA.length; i++) {
     if (bf && DATA[i].brand !== bf) continue;
@@ -126,16 +124,22 @@ function search() {
   }
   const box = $('wkResults');
   picked.clear();
-  if (!terms.length && !bf) { box.innerHTML = '<div class="empty">상품코드·스타일·상품명·컬러를 입력하거나 브랜드를 고르세요.</div>'; $('wkHint').textContent = total ? `${total.toLocaleString()}개 상품` : ''; pickUI(); return; }
-  box.innerHTML = out.length ? out.map(i => {
+  $('wkPickbar').hidden = !out.length || (!terms.length && !bf);
+  if (!terms.length && !bf) { box.innerHTML = ''; $('wkHint').textContent = ''; pickUI(); return; }
+  if (!out.length) {
+    box.innerHTML = `<div class="empty">이번 주 목록에 없는 상품입니다.${si >= 0 ? ' 매장을 "대경 전체 재고"로 바꿔 보세요.' : ''}<br><button class="btn sm" type="button" id="wkManual" style="margin-top:8px">직접 입력하기</button></div>`;
+    $('wkManual').onclick = () => window.openManual?.(terms.length === 1 ? raw : '');
+    $('wkHint').textContent = ''; pickUI(); return;
+  }
+  box.innerHTML = out.map(i => {
     const d = DATA[i], pc = d.reg > 0 && d.sale < d.reg ? Math.floor((1 - d.sale / d.reg) * 100) : 0;
     const qty = si >= 0 ? d.stock.get(si) : [...d.stock.values()].reduce((a, b) => a + b, 0);
-    const pic = typeof PHOTOS[d.code] === 'string' ? '사진 있음' : '사진 없음';
-    return `<label class="xls-row"><input type="checkbox" data-i="${i}">
-      <span class="xls-main"><b>${esc(d.style || d.code)}</b> ${esc(d.color)}<small>${esc(d.brand)} · ${esc(d.name)} · 재고 ${qty}${si >= 0 ? '' : ` (${d.stock.size}개 매장)`} · <span class="pic">${pic}</span></small></span>
+    const pic = typeof PHOTOS[d.code] === 'string' ? `<img class="th" loading="lazy" alt="" src="data/w/${encodeURIComponent(d.code)}.jpg">` : '<span class="th none">사진<br>없음</span>';
+    return `<label class="xls-row"><input type="checkbox" data-i="${i}">${pic}
+      <span class="xls-main"><b>${esc(d.style || d.code)}</b> ${esc(d.color)}<small>${esc(d.brand)} · ${esc(d.name)}</small><small>재고 ${qty}${si >= 0 ? '' : ` · ${d.stock.size}개 매장`} · 코드 ${esc(d.code)}</small></span>
       <span class="xls-price">${pc ? `<s>${won(d.reg)}</s><b>${won(d.sale)}</b><span class="badge sale">${pc}%</span>` : `<b>${won(d.reg)}</b>`}</span></label>`;
-  }).join('') : '<div class="empty">검색 결과가 없습니다.</div>';
-  $('wkHint').textContent = total > 60 ? `${total.toLocaleString()}건 중 60건 표시 · 검색어를 더 넣으면 좁혀집니다` : total ? `${total}건` : '';
+  }).join('');
+  $('wkHint').textContent = total > 60 ? `${total.toLocaleString()}건 중 60건 표시 · 검색어를 더 넣으면 좁혀집니다` : `${total}건`;
   box.querySelectorAll('input[data-i]').forEach(c => c.onchange = () => { c.checked ? picked.add(+c.dataset.i) : picked.delete(+c.dataset.i); pickUI(); });
   pickUI();
 }
@@ -184,7 +188,8 @@ window.PopPrice = {byCode, byStyle, byStyleColor, toItem, attachPhoto, hasPhoto:
 let t; $('wkQ').oninput = () => { clearTimeout(t); t = setTimeout(search, 150); };
 $('wkBrand').onchange = search;
 $('wkStore').onchange = () => { try { localStorage.setItem(STORE_KEY, $('wkStore').value); } catch {} search(); };
-$('wkAdd').onclick = () => { const list = [...picked]; void add(list); search(); };
+$('wkAdd').onclick = () => { const list = [...picked]; void add(list); $('wkQ').value = ''; search(); if (!matchMedia('(pointer:coarse)').matches) $('wkQ').focus({preventScroll: true}); };
+$('wkQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); search(); e.target.blur(); } };
 $('wkAll').onclick = () => { const shown = [...$('wkResults').querySelectorAll('input[data-i]')]; const all = shown.every(c => c.checked); shown.forEach(c => { c.checked = !all; all ? picked.delete(+c.dataset.i) : picked.add(+c.dataset.i); }); pickUI(); };
 void load();
 })();

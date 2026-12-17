@@ -1,73 +1,11 @@
 'use strict';
 const byId = id => document.getElementById(id);
 const pickedItems = new Set();
-const apiBase = (() => {
-  try {
-    const u=new URL(window.POP_CONFIG?.apiBase);
-    if(u.protocol==='https:' || u.protocol==='http:' && ['localhost','127.0.0.1'].includes(u.hostname)) return u.href.replace(/\/$/,'');
-  } catch {}
-  return '';
-})();
-// Cloudflare 서버 주소가 없으면 GitHub 비공개 저장소 연결(pop-github.js)을 쓴다
-const ghStore = !apiBase && window.PopGitHub?.ready() ? window.PopGitHub : null;
-const serviceOn = Boolean(apiBase || ghStore);
-const asset = p => /^(blob:|data:|https?:)/.test(p||'') ? p : apiBase+p;
-const slowNote = () => ghStore ? ' 처음 찾는 상품은 30초~1분 걸립니다.' : '';
-async function api(path, options={}) {
-  if(ghStore) return ghStore.request(path,options);
-  if(!apiBase) throw new Error('공동 서비스 주소가 설정되지 않았습니다.');
-  const response=await fetch(apiBase+path,{signal:AbortSignal.timeout(45_000),...options});
-  if(!response.ok){
-    const info=await response.json().catch(()=>null);
-    throw new Error(info?.message || '연결에 실패했습니다. 잠시 후 다시 시도해 주세요.');
-  }
-  return response;
-}
+// 예전 공동 저장소 연결용 열쇠가 이 기기에 남아 있으면 지운다 (예전 연결 링크로 열어도 저장하지 않음)
+try { localStorage.removeItem('popmaker-gh-token'); } catch {}
+if (/(^#|&)gh=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
 document.querySelectorAll('.pop-dialog [data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
-function productParams(it, fallback=false){
-  const p=new URLSearchParams();
-  for(const [k,v] of Object.entries({style:it.style,color:it.color,code:it.code,brand:it.labelBrand||BRANDS[it.brand]?.name,name:it.name,qr:it.qrVerified?'1':'',fallback:fallback?'1':''})){
-    if(v) p.set(k,v);
-  }
-  return p;
-}
-async function searchProducts(it, fallback=false){
-  return (await api('/search?'+productParams(it,fallback))).json();
-}
-async function readProductImage(candidate){
-  const blob=await (await (/^(blob:|data:)/.test(candidate.image)?fetch(candidate.image):api(candidate.image))).blob();
-  return fileToDataURL(blob,1500,true);
-}
-async function putProductImage(it, candidate, searched){
-  if(!items.includes(it)) throw new Error('출력 목록에서 빠진 상품입니다.');
-  const key=String(productParams(it));
-  if(searched!==key) throw new Error('상품 정보가 바뀌었습니다. 다시 검색해 주세요.');
-  const photo=await readProductImage(candidate);
-  if(!items.includes(it) || key!==String(productParams(it))) throw new Error('상품 정보가 바뀌었습니다. 다시 검색해 주세요.');
-  it.photo=photo; it.imageSource=candidate.source; it.imagePage=candidate.page;
-  if(candidate.exact){
-    if(candidate.brand){ it.labelBrand=candidate.brand; it.brand=matchBrand(candidate.brand); }
-    if(candidate.style) it.style=candidate.style;
-    if(candidate.color) it.color=candidate.color;
-    if(candidate.code) it.code=candidate.code;
-    if(candidate.title){
-      it.name=candidate.title;
-      if(!it.labelBrand){
-        const hit=candidate.brand || PopTools.labelFields('',candidate.title.toUpperCase()).brand;
-        if(hit){ it.labelBrand=hit; it.brand=matchBrand(hit); }
-      }
-    }
-    if(candidate.style && candidate.color) it.labelReview=it.labelReview?.filter(v=>v!=='품번·컬러 확인') || [];
-    if(it.labelBrand) it.labelReview=it.labelReview?.filter(v=>v!=='브랜드 확인') || [];
-  }
-  // 가격표 사진에서 정상가를 못 읽었으면 같은 상품의 온라인몰 정상가로 채우고 확인 표시를 단다 (0원 출력 방지)
-  if(candidate.exact && !toNum(it.reg) && toNum(candidate.reg)){
-    it.reg=String(toNum(candidate.reg));
-    it.labelReview=[...(it.labelReview||[]).filter(v=>v!=='가격 확인' && v!=='정상가·행사가 확인'),'정상가는 온라인몰 값 · 매장 가격 확인'];
-  }
-  await kvPut('photos',it.id,photo); save();
-}
 function lookupLinks(it){
   const visible=[it.style,it.color,it.name].filter(Boolean).join(' ').trim() || it.code || '';
   const q=encodeURIComponent(visible);
@@ -78,16 +16,11 @@ function lookupLinks(it){
     ['네이버 이미지','https://search.naver.com/search.naver?where=image&query='+q]
   ];
 }
-function automaticChoices(result){
-  const exact=result.candidates.filter(x=>x.exact);
-  if(exact.length) return new Set(exact.map(x=>new URL(x.page).searchParams.get('prdtNo'))).size===1 ? exact : [];
-  return result.candidates.filter(x=>x.auto).slice(0,2);
-}
+// 사진 찾기: 미리 저장한 사진이 있으면 바로 넣고, 없으면 사진을 찾을 수 있는 사이트를 연다
 let productRequest=0;
-async function openProductSearch(it, fallback=false){
+async function openProductSearch(it){
   const dialog=byId('productDialog'), status=byId('productStatus'), root=byId('productResults'), links=byId('productLinks');
   const request=++productRequest;
-  const searched=String(productParams(it));
   root.replaceChildren(); links.replaceChildren();
   for(const [text,href] of lookupLinks(it)){
     const a=document.createElement('a');
@@ -95,63 +28,13 @@ async function openProductSearch(it, fallback=false){
     links.append(a);
   }
   if(!dialog.open) dialog.showModal();
-  if(!serviceOn){
-    status.textContent='미리 저장된 사진을 찾는 중입니다.';
-    if(it.code && await window.PopPrice?.attachPhoto?.(it)){ if(request===productRequest) dialog.close(); renderList(); toast('미리 저장된 상품 사진을 넣었습니다.'); return; }
-    if(request!==productRequest) return;
-    status.textContent='미리 저장된 사진이 없는 상품입니다. 아래 사이트에서 사진을 저장한 뒤 "파일 선택"으로 넣어 주세요.'; return; }
-  status.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.'+slowNote();
-  const still=()=>dialog.open && request===productRequest;
-  try{
-    const result=await searchProducts(it,fallback);
-    if(!still()) return;
-    const exact=result.candidates.filter(c=>c.exact);
-    if(!fallback){
-      for(const candidate of automaticChoices(result)){
-        try{
-          await putProductImage(it,candidate,searched);
-          renderList();
-          if(still()) dialog.close();
-          toast(candidate.source+' 상품 이미지를 넣었습니다.');
-          return;
-        }catch{ if(!still()) return; }
-      }
-    }
-    const warnings=result.services.filter(v=>v.state!=='ok').map(v=>v.source+(v.state==='missing'?' 미연결':' 응답 오류'));
-    status.textContent=(result.candidates.length?'품번과 컬러를 확인해 사용할 후보를 선택하세요.':'일치하는 상품 이미지를 찾지 못했습니다.')+(warnings.length?' · '+warnings.join(' · '):'');
-    for(const c of result.candidates){
-      const card=document.createElement('div'); card.className='pop-result';
-      const img=document.createElement('img'); img.src=asset(c.image); img.loading='lazy'; img.alt=c.title;
-      const title=document.createElement('span'); title.textContent=c.title;
-      const info=document.createElement(c.page?'a':'small');
-      info.textContent=c.source+(c.exact?' · 일치':'');
-      if(c.page){ info.href=c.page; info.target='_blank'; info.rel='noopener'; }
-      const apply=document.createElement('button'); apply.className='btn sm'; apply.type='button'; apply.textContent='이 이미지 삽입';
-      apply.onclick=async()=>{
-        apply.disabled=true;
-        try{ await putProductImage(it,c,searched); renderList(); if(still()) dialog.close(); toast(c.source+' 상품 이미지를 넣었습니다.'); }
-        catch(e){ if(still()) status.textContent=e.message; apply.disabled=false; }
-      };
-      card.append(img,title,info,apply); root.append(card);
-    }
-    if(exact.length && !fallback){
-      const more=document.createElement('button'); more.type='button'; more.className='btn sm'; more.textContent='구글·네이버 후보도 보기';
-      more.onclick=()=>openProductSearch(it,true); links.prepend(more);
-    }
-  }catch(e){ if(still()) status.textContent=e.message; }
+  status.textContent='미리 저장된 사진을 찾는 중입니다.';
+  if(it.code && await window.PopPrice?.attachPhoto?.(it)){ if(request===productRequest) dialog.close(); renderList(); toast('미리 저장된 상품 사진을 넣었습니다.'); return; }
+  if(request!==productRequest) return;
+  status.textContent='미리 저장된 사진이 없는 상품입니다. 아래 사이트에서 사진을 저장한 뒤 "파일 선택"으로 넣어 주세요.';
 }
 async function autoImage(it){
-  if(it.code && await window.PopPrice?.attachPhoto?.(it)) return true;
-  if(!serviceOn || !(it.style || it.name || it.code)) return false;
-  const searched=String(productParams(it));
-  try{
-    const result=await searchProducts(it);
-    for(const c of automaticChoices(result)){
-      try{ await putProductImage(it,c,searched); return true; }
-      catch{}
-    }
-  }catch{}
-  return false;
+  return Boolean(it.code && await window.PopPrice?.attachPhoto?.(it));
 }
 let readingLabels=false;
 // 이번 주 상품 목록(가격표+매장 재고)에 같은 상품이 있으면 품번·컬러·상품명·브랜드는 목록 값을 쓴다.
@@ -193,12 +76,10 @@ async function readLabels(files){
         added.push(addItem({...settings,...product,brand,labelBrand:product.brand,labelReview:reviews},true));
       }catch(e){ failures.push(file.name+' · '+e.message); }
     }
-    for(const it of items.filter(x=>x.example)) if(added.length) pickedItems.delete(it.id);
-    if(added.length) items=items.filter(x=>!x.example);
     renderList(); save();
     {
       let done=0;
-      progress.textContent=`0 / ${added.length} · 상품 이미지 ${serviceOn?'검색':'불러오기'} 중`+slowNote();
+      progress.textContent=`0 / ${added.length} · 상품 사진 불러오는 중`;
       const pending=added.slice();
       const next=async()=>{
         while(pending.length){
@@ -207,11 +88,11 @@ async function readLabels(files){
           progress.textContent=`${++done} / ${added.length} · 상품 이미지 확인`;
         }
       };
-      await Promise.all(Array.from({length:Math.min(apiBase?3:8,pending.length)},next));
+      await Promise.all(Array.from({length:Math.min(8,pending.length)},next));
     }
     renderList(); save();
     const images=added.filter(it=>it.photo).length, review=added.filter(it=>it.labelReview.length).length;
-    progress.textContent=`출력 목록 ${added.length}개 추가 · 이미지 ${images}개 삽입 · 확인 필요 ${review}개`+(!serviceOn&&images<added.length?' · 사진이 없는 상품은 "이미지 검색" 링크에서 찾아 넣어 주세요.':'')+(failures.length?' · 읽기 실패 '+failures.join(' / '):'');
+    progress.textContent=`출력 목록 ${added.length}개 추가 · 이미지 ${images}개 삽입 · 확인 필요 ${review}개`+(images<added.length?' · 사진이 없는 상품은 "고치기 → 사진 찾기"로 넣어 주세요.':'')+(failures.length?' · 읽기 실패 '+failures.join(' / '):'');
   }catch(e){ progress.textContent=e.message; }
   finally { await ocr?.close().catch(()=>{}); pick.disabled=take.disabled=false; readingLabels=false; }
 }
@@ -220,137 +101,30 @@ byId('labelTake').onclick=()=>byId('labelCamera').click();
 for(const id of ['labelFiles','labelCamera']){
   byId(id).onchange=e=>{ const files=[...e.target.files]; e.target.value=''; void readLabels(files); };
 }
-const manualStyle=byId('m_style'), manualStatus=byId('manualStatus'), manualChoices=byId('manualChoices');
-let manualTimer=null, manualVersion=0, manualProduct=null, manualImage='', manualBusy=false;
-const manualFields=['m_color','m_size','m_reg','m_sale'];
-function clearManualSelection(){
-  manualVersion++;
-  manualBusy=false;
-  byId('manualSearch').disabled=false;
-  manualProduct=null; manualImage='';
-  byId('manualPhoto').hidden=true; byId('manualPhotoPreview').removeAttribute('src');
-  manualChoices.replaceChildren();
+// 찾는 상품이 목록에 없을 때: 직접 입력
+const manualBox=byId('manualBox');
+function openManual(style){
+  manualBox.open=true;
+  if(style!=null && !byId('m_style').value) byId('m_style').value=style.toUpperCase();
+  manualBox.scrollIntoView({block:'nearest',behavior:'smooth'});
+  byId(byId('m_style').value?'m_color':'m_style').focus({preventScroll:true});
 }
-function manualFilled(candidate){
-  manualProduct=candidate;
-  if(candidate.official || candidate.externalData){
-    if(candidate.brand) byId('m_brand').value=matchBrand(candidate.brand);
-    if(candidate.color) byId('m_color').value=candidate.color;
-    if(candidate.size) byId('m_size').value=candidate.size;
-    if(candidate.reg) byId('m_reg').value=candidate.reg;
-    if(candidate.sale && candidate.reg && candidate.sale<candidate.reg) byId('m_sale').value=candidate.sale;
-  }else if(candidate.brand) byId('m_brand').value=matchBrand(candidate.brand);
-}
-async function applyManualResult(candidate,version){
-  if(version!==manualVersion) return;
-  manualChoices.replaceChildren();
-  manualFilled(candidate);
-  manualStatus.textContent='상품 정보를 채웠습니다. 사진을 넣는 중입니다.';
-  try{
-    const photo=await readProductImage(candidate);
-    if(version!==manualVersion) return;
-    manualImage=photo;
-    byId('manualPhotoPreview').src=photo; byId('manualPhoto').hidden=false;
-    byId('manualSource').textContent=[candidate.title,candidate.source].filter(Boolean).join(' · ');
-    manualStatus.textContent=candidate.reg?'상품 정보와 사진을 채웠습니다. 매장 가격을 확인하세요.':'상품 사진을 넣었습니다. 매장 가격을 직접 확인해 주세요.';
-  }catch(e){
-    if(version===manualVersion) throw e;
-  }
-}
-function showManualChoices(candidates,version){
-  manualChoices.replaceChildren();
-  for(const c of candidates.slice(0,8)){
-    const button=document.createElement('button'); button.type='button'; button.className='btn pop-result';
-    const image=document.createElement('img'); image.alt=''; image.src=asset(c.image); image.loading='lazy';
-    const title=document.createElement('span'); title.textContent=[c.title,c.color,c.source].filter(Boolean).join(' · ');
-    button.append(image,title);
-    button.onclick=async()=>{
-      manualBusy=true;
-      try{ await applyManualResult(c,version); }
-      catch{ if(version===manualVersion) manualStatus.textContent='상품 정보가 채워졌습니다. 사진은 목록에서 다시 찾거나 파일을 넣을 수 있습니다.'; }
-      finally{ if(version===manualVersion) manualBusy=false; }
-    };
-    manualChoices.append(button);
-  }
-}
-// 이번 주 상품 목록(가격표+매장 재고)에서 먼저 찾는다
-function fillFromPriceList(input){
-  const hits=window.PopPrice?.byStyle(input)||[];
-  if(!hits.length) return false;
-  const fill=d=>{
-    const L=PopPrice.toItem(d);
-    manualChoices.replaceChildren();
-    manualProduct={style:L.style,code:L.code,title:L.name,brand:L.labelBrand,source:'이번 주 가격표'};
-    byId('m_brand').value=L.brand; byId('m_color').value=L.color; byId('m_size').value=L.size;
-    byId('m_reg').value=L.reg; byId('m_sale').value=L.sale;
-    manualStatus.textContent='이번 주 가격표에서 채웠습니다 · '+[L.labelBrand,L.name].filter(Boolean).join(' ')+(L.size?'':' · 사이즈는 직접 입력');
-  };
-  if(hits.length===1){ fill(hits[0]); return true; }
-  clearManualSelection();
-  manualStatus.textContent=`이번 주 가격표에 ${hits.length}개 있습니다. 컬러를 골라 주세요.`;
-  for(const d of hits){
-    const b=document.createElement('button'); b.type='button'; b.className='btn sm';
-    b.textContent=[d.style,d.color,won(d.sale&&d.sale<d.reg?d.sale:d.reg)+'원'].filter(Boolean).join(' · ');
-    b.onclick=()=>fill(d);
-    manualChoices.append(b);
-  }
-  return true;
-}
-async function runManualSearch(){
-  clearTimeout(manualTimer);
-  const input=manualStyle.value.trim();
-  if(PopTools.norm(input).length<4){ manualStatus.textContent='스타일번호 또는 상품코드를 입력하세요.'; return; }
-  if(fillFromPriceList(input)) return;
-  if(!serviceOn){ manualStatus.textContent='이번 주 상품 목록에 없는 품번입니다. 정보와 사진은 직접 넣을 수 있습니다.'; return; }
-  clearManualSelection();
-  const version=manualVersion;
-  byId('manualSearch').disabled=true; manualBusy=true;
-  manualStatus.textContent='ABC마트·그랜드스테이지 상품부터 찾는 중입니다.'+slowNote();
-  try{
-    const isProductCode=/^(?:0\d{6}|101\d{7})$/.test(input);
-    const result=await searchProducts({style:isProductCode?'':input,code:isProductCode?input:'',qrVerified:isProductCode});
-    if(version!==manualVersion) return;
-    const automatic=automaticChoices(result);
-    for(const c of automatic){
-      try{ await applyManualResult(c,version); return; }
-      catch{ if(version!==manualVersion) return; }
-    }
-    if(result.candidates.length) showManualChoices(result.candidates,version);
-    const missing=result.services?.filter(x=>x.state!=='ok').map(x=>x.source).join('·');
-    manualStatus.textContent=(result.candidates.length?'상품과 컬러를 확인하고 선택하세요.':'일치 상품을 찾지 못했습니다. 아래 칸을 직접 입력할 수 있습니다.')+(missing?' · '+missing+' 연결 상태 확인':'');
-  }catch(e){ if(version===manualVersion) manualStatus.textContent=e.message; }
-  finally{ if(version===manualVersion){ manualBusy=false;byId('manualSearch').disabled=false; } }
-}
-manualStyle.addEventListener('input',()=>{
-  clearTimeout(manualTimer); clearManualSelection();
-  manualFields.forEach(id=>{byId(id).value='';});
-  manualStatus.textContent='품번 입력을 마치면 자동으로 찾습니다.';
-  if(PopTools.norm(manualStyle.value).length>=4) manualTimer=setTimeout(runManualSearch,650);
-});
-manualStyle.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault(); void runManualSearch();} });
-byId('manualSearch').onclick=()=>void runManualSearch();
-byId('manualForm').addEventListener('submit',async e=>{
+window.openManual=openManual;
+byId('manualForm').addEventListener('submit',e=>{
   e.preventDefault();
-  if(manualBusy){ toast('상품 검색이 끝난 뒤 추가해 주세요.'); return; }
-  if(!manualStyle.value.trim()){ toast('스타일번호 또는 상품코드를 입력해 주세요.'); return; }
-  const data=manualProduct, image=manualImage;
   const g=id=>byId(id).value.trim();
-  for(const example of items.filter(x=>x.example)) pickedItems.delete(example.id);
-  items=items.filter(x=>!x.example);
-  const it=addItem({style:data?.style||g('m_style'),code:data?.code||'',name:data?.title||'',labelBrand:data?.brand||'',brand:Number(g('m_brand')),color:g('m_color'),size:g('m_size'),reg:g('m_reg'),sale:g('m_sale'),photo:image||null,imageSource:image?data?.source||'':'',imagePage:image?data?.page||'':''});
-  if(image) await kvPut('photos',it.id,image);
-  else { void autoImage(it).then(added=>{if(added){ renderList(); toast('상품 이미지를 추가했습니다.'); }}); }
-  clearTimeout(manualTimer); clearManualSelection();
-  [manualStyle,...manualFields.map(byId)].forEach(el=>{el.value='';});
-  manualStatus.textContent='품번을 입력하면 상품 정보와 사진을 찾습니다.';
-  manualStyle.focus();
+  if(!g('m_style')){ toast('스타일번호를 입력해 주세요.'); byId('m_style').focus(); return; }
+  if(!toNum(g('m_reg'))){ toast('정상가를 입력해 주세요.'); byId('m_reg').focus(); return; }
+  addItem({...DEF,style:g('m_style').toUpperCase(),brand:Number(g('m_brand')),color:g('m_color'),size:g('m_size'),reg:g('m_reg'),sale:g('m_sale')});
+  ['m_style','m_color','m_size','m_reg','m_sale'].forEach(id=>{byId(id).value='';});
+  byId('m_style').focus();
 });
 function refreshExportSelection(){
   const size=pickedItems.size;
   const all=byId('pickAll'); all.disabled=!items.length;
   all.checked=items.length>0 && size===items.length; all.indeterminate=size>0 && size<items.length;
   byId('pickCount').textContent=size?'선택 '+size+'개':'';
-  byId('exportPicked').disabled=!size; byId('exportAll').disabled=!items.length;
+  const ep=byId('exportPicked'); ep.hidden=!size; ep.textContent=`선택한 ${size}개만 내보내기`;
 }
 byId('pickAll').onchange=e=>{
   pickedItems.clear();

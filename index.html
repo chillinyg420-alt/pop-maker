@@ -148,6 +148,64 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .pop-review{padding:5px 8px;background:#fff3ce;color:#664300;border-radius:6px;font-size:12px;overflow-wrap:anywhere}
 .pop-shared-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pop-results:empty{display:none}
+/* 2026-12-17: 상품 찾기 한 곳으로, 출력 목록은 접힌 줄로, 휴대폰 화면 정리 */
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pane{display:grid;gap:10px}
+.bigin{font-size:17px;padding:12px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pickbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.xls-row{grid-template-columns:auto auto minmax(0,1fr) auto}
+.xls-row .th{width:52px;height:40px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--line)}
+.xls-row .th.none{display:grid;place-items:center;font-size:10px;color:var(--muted);background:var(--soft)}
+.manual{border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.manual summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 0;color:var(--muted)}
+.manual[open] summary{color:var(--fg)}
+.manual form{padding-bottom:12px}
+.manual .btn{align-self:end}
+.listtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.item{display:block;padding:10px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+.thumb{width:132px;height:96px;display:grid;place-items:center;border:0;background:transparent;padding:0;cursor:pointer}
+.thumb canvas{width:auto!important;height:auto;max-width:132px;max-height:96px;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.meta{display:grid;gap:4px;min-width:0}
+.meta .ttl{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta .price{font-variant-numeric:tabular-nums;font-size:14px}
+.meta .price s{color:var(--muted);font-size:12px;margin-right:4px}
+.meta .tags{display:flex;gap:4px;flex-wrap:wrap}
+.badge.warn{background:#fff3ce;color:#664300}
+.badge.bad{background:var(--accent);color:var(--accent-ink)}
+.meta .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:2px}
+.meta .acts label{font-size:13px;color:var(--fg);display:flex;gap:4px;align-items:center}
+.meta .acts input{width:18px;height:18px}
+.edit{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);align-items:start}
+.edit .big canvas.portrait{max-width:240px;margin:0 auto}
+.edit .more{display:flex;gap:6px;flex-wrap:wrap}
+.bar .cnt small{display:block;margin:0;font-size:12px}
+@media (max-width:720px){ .edit{grid-template-columns:1fr} .edit .big{max-width:420px;width:100%;margin:0 auto} }
+@media (max-width:560px){
+  body{font-size:14px}
+  .wrap{gap:12px;padding-block:12px 110px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  h1{font-size:20px}
+  section.card{padding:12px;gap:10px;border-radius:10px}
+  h2{font-size:16px}
+  input,select{font-size:16px}           /* 아이폰에서 칸을 누를 때 화면이 확대되지 않게 */
+  .seg.tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .seg.tabs button{padding:10px 6px}
+  .setrow{gap:6px}
+  .setrow .lab{min-width:auto}
+  .xls-row{gap:8px;padding:8px;font-size:13px}
+  .xls-row .th{width:44px;height:34px}
+  .thumb{width:96px;height:72px}
+  .thumb canvas{max-width:96px;max-height:72px}
+  .meta .acts .btn{padding:6px 9px}
+  .listtools .hint{display:none}
+  .bar{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  .bar .in{flex-wrap:nowrap}
+  .bar .cnt{font-size:14px;white-space:nowrap}
+  .bar .acts{flex-wrap:nowrap}
+  .bar .btn{padding:10px 12px}
+  .toast{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+}
 </style>
 </head>
 <body>
@@ -156,10 +214,9 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 <div class="wrap">
   <header>
     <div>
-      <h1><b>POP</b> MAKER <span style="font-size:12px;font-weight:500;color:var(--muted)">v2026.12.16</span></h1>
-      <p class="sub">ST·MS·SP·SE 채널 · 기본 상품 POP · A4 · A5 가로·세로</p>
+      <h1><b>POP</b> MAKER <span style="font-size:12px;font-weight:500;color:var(--muted)">v2026.12.17</span></h1>
+      <p class="sub">ABC마트 상품 POP · A4 · A5 가로·세로</p>
     </div>
-    <div class="steps"><span class="chip on">① POP 크기</span><span class="chip">② 상품 추가</span><span class="chip">③ PDF 저장 · 인쇄</span></div>
   </header>
 
   <section class="card" aria-labelledby="h-set">
@@ -168,82 +225,63 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
   </section>
 
   <section class="card" aria-labelledby="h-add">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div class="cardhead">
       <h2 id="h-add"><span class="n">2</span>상품 추가</h2>
-      <div class="seg" role="group" aria-label="입력 방식">
-        <button id="tabPhoto" aria-pressed="false">가격표 사진</button>
-        <button id="tabWeek" aria-pressed="false">이번 주 상품</button>
-        <button id="tabManual" aria-pressed="true">품번 입력</button>
+      <div class="seg tabs" role="group" aria-label="상품 추가 방법">
+        <button id="tabFind" type="button" aria-pressed="true">상품 찾기</button>
+        <button id="tabPhoto" type="button" aria-pressed="false">가격표 사진</button>
       </div>
     </div>
 
-    <div id="panePhoto" class="pop-feature" hidden>
+    <div id="paneFind" class="pane">
+      <input id="wkQ" class="bigin" type="search" enterkeyhint="search" placeholder="품번 · 상품코드 · 상품명 · 컬러" aria-label="품번, 상품코드, 상품명, 컬러로 찾기" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div class="filters">
+        <select id="wkStore" aria-label="재고를 볼 매장"><option value="">대경 전체 재고</option></select>
+        <select id="wkBrand" aria-label="브랜드로 좁히기"><option value="">전체 브랜드</option></select>
+      </div>
+      <div class="status" id="wkStatus">이번 주 상품 목록을 불러오는 중입니다.</div>
+      <div class="pickbar" id="wkPickbar" hidden>
+        <button class="btn sm" type="button" id="wkAll">보이는 상품 모두 선택</button>
+        <button class="btn sm primary" type="button" id="wkAdd" disabled>선택한 상품 목록에 추가</button>
+        <span class="hint" id="wkHint"></span>
+      </div>
+      <div id="wkResults" class="xls-list"></div>
+
+      <details id="manualBox" class="manual">
+        <summary>찾는 상품이 없으면 직접 입력</summary>
+        <form id="manualForm" class="grid" autocomplete="off">
+          <label>스타일번호<input id="m_style" autocapitalize="characters" spellcheck="false" placeholder="예: IV2501"></label>
+          <label id="m_brandWrap">브랜드 배경<select id="m_brand"></select></label>
+          <label>COLOR<input id="m_color" placeholder="예: BLACK"></label>
+          <label>SIZE<input id="m_size" placeholder="예: 230~280 · 비우면 빈칸"></label>
+          <label>정상가 (원)<input id="m_reg" inputmode="numeric" placeholder="예: 139000"></label>
+          <label>판매가 (원)<input id="m_sale" inputmode="numeric" placeholder="세일 아니면 비움"></label>
+          <button class="btn primary" type="submit">목록에 추가</button>
+        </form>
+      </details>
+    </div>
+
+    <div id="panePhoto" class="pane" hidden>
       <input type="file" id="labelFiles" accept="image/*" multiple hidden>
       <input type="file" id="labelCamera" accept="image/*" capture="environment" hidden>
       <div class="pop-actions">
-        <button type="button" class="btn primary" id="labelPick">사진 여러 장 선택</button>
-        <button type="button" class="btn" id="labelTake">가격표 촬영</button>
+        <button type="button" class="btn primary" id="labelTake">가격표 촬영</button>
+        <button type="button" class="btn" id="labelPick">사진 여러 장 선택</button>
       </div>
-      <p class="hint" style="margin:0">가격표가 선명하게 보이는 사진을 선택하세요. 인식한 상품을 출력 목록에 넣고, 확인이 필요한 칸을 표시합니다.</p>
+      <p class="hint" style="margin:0">가격표가 선명하게 보이게 찍어 주세요. 읽은 상품을 출력 목록에 넣고, 확인이 필요한 칸은 노란색으로 표시합니다.</p>
       <div class="pop-progress" id="labelProgress" role="status" hidden></div>
-    </div>
-
-    <div id="paneWeek" hidden style="display:grid;gap:10px">
-      <div class="status" id="wkStatus">이번 주 상품 목록을 불러오는 중입니다.</div>
-      <div id="wkSearch" hidden style="display:grid;gap:10px">
-        <div class="searchrow">
-          <select id="wkStore" aria-label="재고를 볼 매장"><option value="">대경 전체 재고</option></select>
-          <select id="wkBrand" aria-label="브랜드로 좁히기"><option value="">전체 브랜드</option></select>
-        </div>
-        <input id="wkQ" type="search" placeholder="상품코드 · 스타일 · 상품명 · 컬러 (예: IV2501 BLACK)" autocomplete="off" spellcheck="false">
-        <div class="pop-actions">
-          <button class="btn sm" type="button" id="wkAll">보이는 상품 모두 선택</button>
-          <button class="btn sm primary" type="button" id="wkAdd" disabled>선택한 상품 목록에 추가</button>
-          <span class="hint" id="wkHint"></span>
-        </div>
-        <div id="wkResults" class="xls-list"></div>
-      </div>
-    </div>
-
-    <div id="paneManual" style="display:grid;gap:10px">
-
-      <form id="manualForm" style="display:grid;gap:10px" autocomplete="off">
-        <label style="font-size:13px;color:var(--fg);font-weight:700">스타일번호 또는 상품코드
-          <input id="m_style" autocapitalize="characters" spellcheck="false" placeholder="예: IV2501 또는 PKI39884640" style="font-size:17px;padding:12px">
-        </label>
-        <div class="pop-actions">
-          <button class="btn sm" id="manualSearch" type="button">상품 찾기</button>
-          <div class="hint" id="manualStatus" role="status">품번을 입력하면 상품 정보와 사진을 찾습니다.</div>
-        </div>
-        <div id="manualChoices" class="pop-results"></div>
-        <div id="manualPhoto" class="pop-actions" hidden>
-          <img id="manualPhotoPreview" width="104" height="72" alt="찾은 상품 사진" style="object-fit:contain;background:white;border-radius:8px">
-          <span class="hint" id="manualSource"></span>
-        </div>
-        <div class="grid">
-          <label id="m_brandWrap">브랜드 배경<select id="m_brand"></select></label>
-          <label class="stackonly">COLOR<input id="m_color" placeholder="예: BLACK"></label>
-          <label class="stackonly">SIZE (직접 입력)<input id="m_size" placeholder="예: 230~280 · 비우면 빈칸"></label>
-          <label>정상가 (원)<input id="m_reg" inputmode="numeric" placeholder="예: 139000"></label>
-          <label>판매가 (원)<input id="m_sale" inputmode="numeric" placeholder="세일 아니면 비움"></label>
-          <div style="display:flex;align-items:end"><button class="btn primary" type="submit" style="width:100%">목록에 추가</button></div>
-        </div>
-      </form>
-      <p class="hint" style="margin:0">온라인 가격·사이즈는 매장 표기와 다를 수 있습니다. 인쇄 전 실제 매장 가격과 사이즈를 확인하세요.</p>
     </div>
   </section>
 
   <section class="card" aria-labelledby="h-list">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div class="cardhead">
       <h2 id="h-list"><span class="n">3</span>출력 목록 <span class="chip" id="listCount">0개</span></h2>
-      <button class="btn sm" id="clearAll">목록 비우기</button>
+      <button class="btn sm" id="clearAll" type="button">목록 비우기</button>
     </div>
-    <p class="hint" style="margin:0">미리보기는 실제 출력과 같은 모양입니다. 양식·크기·방향도 POP마다 바꿀 수 있습니다. A5는 같은 방향끼리 2개씩 A4 1장에 절취선과 함께 나옵니다.</p>
-    <div class="pop-actions" style="margin:10px 0">
+    <div class="listtools" id="listTools" hidden>
       <label class="pop-actions"><input type="checkbox" id="pickAll"> 전체 선택</label>
-      <span class="hint" id="pickCount" aria-live="polite"></span>
-      <button class="btn sm" type="button" id="exportPicked">선택 공유·내보내기</button>
-      <button class="btn sm" type="button" id="exportAll">전체 공유·내보내기</button>
+      <button class="btn sm" type="button" id="exportPicked" hidden>선택한 것만 내보내기</button>
+      <span class="hint">POP를 누르면 크게 보고 고칠 수 있습니다.</span>
     </div>
     <div class="list" id="list"></div>
   </section>
@@ -253,15 +291,16 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
   <div class="in">
     <div class="cnt" id="barCount">0개</div>
     <div class="acts">
-      <button class="btn" id="printBtn" hidden>바로 인쇄</button>
-      <button class="btn primary" id="pdfBtn">PDF 저장 (인쇄용)</button>
+      <button class="btn" id="printBtn" type="button" hidden>바로 인쇄</button>
+      <button class="btn" id="exportAll" type="button">공유·내보내기</button>
+      <button class="btn primary" id="pdfBtn" type="button">PDF 저장 (인쇄용)</button>
     </div>
   </div>
 </div>
 <div id="printArea"></div>
 
 <dialog class="pop-dialog" id="productDialog" aria-labelledby="productDialogTitle">
-  <div class="pop-dialog-head"><h2 id="productDialogTitle">상품 이미지 검색</h2><button class="btn sm" type="button" data-close>닫기</button></div>
+  <div class="pop-dialog-head"><h2 id="productDialogTitle">상품 사진 찾기</h2><button class="btn sm" type="button" data-close>닫기</button></div>
   <p id="productStatus" role="status"></p>
   <div class="pop-results" id="productResults"></div>
   <div class="pop-actions" id="productLinks"></div>
@@ -278,10 +317,9 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 </dialog>
 
 <script src="brands.js?v=20261113"></script>
-<script src="pop-config.js?v=20261216-3"></script>
 <script src="pop-tools.js?v=20261215-1"></script>
-<script src="pop-ui.js?v=20261216-4"></script>
-<script src="pop-weekly.js?v=20261216-3"></script>
+<script src="pop-ui.js?v=20261217-1"></script>
+<script src="pop-weekly.js?v=20261217-1"></script>
 <script>
 const BRANDS = window.POP_BRANDS || [];
 const EMU_W = 10691813, EMU_H = 7559675;
@@ -428,7 +466,6 @@ const imgMemo = new Map();
 function loadImg(url){
   if(!url) return Promise.resolve(null);
   if(imgMemo.has(url)) return imgMemo.get(url);
-  if(url.startsWith('gh:')){ const p=(window.PopGitHub?PopGitHub.blobURL(url):Promise.reject()).then(loadImg).catch(()=>null); imgMemo.set(url,p); return p; }
   const im=new Image(); if(/^https?:/.test(url)) im.crossOrigin='anonymous'; im.src=url; const p=im.decode().then(()=>(im.naturalWidth?im:null)).catch(()=>null); imgMemo.set(url,p); return p;
 }
 function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
@@ -848,83 +885,98 @@ function addItem(it, quiet){
   return obj;
 }
 let renderTimers = {};
+const openIds = new Set();                 // 크게 펼친 POP (고치는 중)
 function schedulePreview(it, el){
   clearTimeout(renderTimers[it.id]);
-  renderTimers[it.id] = setTimeout(()=>{ const c=el.querySelector('canvas'); c.classList.toggle('portrait',isP(it)); renderItem(it, c, 760); updateHead(it, el); }, 120);
+  renderTimers[it.id] = setTimeout(async ()=>{
+    const p=isP(it);
+    const th=el.querySelector('.thumb canvas'); if(th){ th.classList.toggle('portrait',p); await renderItem(it, th, 360); }
+    const big=el.querySelector('.big canvas'); if(big){ big.classList.toggle('portrait',p); await renderItem(it, big, 760); }
+    updateHead(it, el);
+  }, 120);
+}
+function priceHTML(it){
+  const r=toNum(it.reg), s=toNum(it.sale);
+  if(!r) return '<span style="color:var(--accent);font-weight:700">가격 없음</span>';
+  return isSale(it) ? `<s>${won(r)}</s><b>${won(s)}원</b>` : `<b>${won(r)}원</b>`;
 }
 function updateHead(it, el){
-  const b=el.querySelector('.kind'); if(!b) return;
-  if(it.tpl==='sign'){ b.outerHTML='<span class="badge reg kind">고정 사인</span>'; return; }
-  if(it.tpl==='event' && isDbl(it)){ b.outerHTML='<span class="badge sale kind">초특가</span>'; return; }
-  const d = discount(it);
-  b.outerHTML = d ? `<span class="badge sale kind">세일 ${d}%</span>` : `<span class="badge reg kind">정상가</span>`;
+  const ttl=el.querySelector('.ttl'); if(ttl) ttl.textContent=`${items.indexOf(it)+1}. ${rowTitle(it)}`;
+  const pr=el.querySelector('.price'); if(pr) pr.innerHTML=priceHTML(it);
+  const tg=el.querySelector('.tags'); if(!tg) return;
+  const d=discount(it), tags=[d?`<span class="badge sale">세일 ${d}%</span>`:'<span class="badge reg">정상가</span>', `<span class="badge reg">${fmtLabel(it)}</span>`];
+  if(!it.photo) tags.push('<span class="badge reg">사진 없음</span>');
+  if(it.labelReview?.length) tags.push('<span class="badge warn">확인 필요</span>');
+  tg.innerHTML=tags.join('');
 }
+function rowTitle(it){ return [BRANDS[it.brand]?.name, [it.style,it.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || '상품'; }
 function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 const opt = (pairs,v) => pairs.map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('');
-const evOptions = (v, bgOnly=false) => { const available=bgOnly?EVENTS.filter(x=>evBgs(x).length):EVENTS; return available.length ? available.map(e=>`<option value="${e.id}"${e.id===v?' selected':''}>${esc(e.name)}</option>`).join('') : '<option value="">(등록된 행사 없음)</option>'; };
 function mallURL(s){ return 'https://abcmart.a-rt.com/display/search-word/result?searchWord='+encodeURIComponent(String(s||'').trim()); }
-function itemTitle(it){
-  if(it.tpl==='sign') return (evById(it.ev)?.name||'삭제된 행사')+' 사인';
-  if(it.tpl==='event') return evById(it.ev)?.name || '행사 미선택';
-  return BRANDS[it.brand]?.name||'';
-}
+function itemTitle(it){ return BRANDS[it.brand]?.name||''; }
 function fmtLabel(it){ return isDbl(it)?'더블A4':(it.paper||'A4')+' '+(isP(it)?'세로':'가로'); }
 function sheetSummary(){
-  const sh=buildSheets(items), d=items.filter(isDbl).length, a5=items.filter(x=>x.paper==='A5').length, a4=items.length-d-a5;
-  return `${items.length}개<small>${d?`더블A4 ${d}개(2장씩) · `:''}A4 ${a4}개${a5?` · A5 ${a5}개(2개씩 1장)`:''} → 용지 ${sh.length}장</small>`;
+  const sh=buildSheets(items), a5=items.filter(x=>x.paper==='A5').length;
+  return `${items.length}개 POP<small>용지 ${sh.length}장${a5?` · A5는 2개씩 1장`:''}</small>`;
 }
 async function setPhoto(it, file){
   if(!file || !/^image\//.test(file.type)){ toast('사진(캡처 이미지)만 넣을 수 있습니다.'); return; }
   try{ it.photo = await fileToDataURL(file,1400,true); it.imageSource=''; it.imagePage=''; await kvPut('photos', it.id, it.photo); save(); renderList(); toast('상품 사진을 넣었습니다 · 배경은 투명하게 지웠습니다'); }
   catch(e){ toast(e.message); }
 }
+function editHTML(it){
+  return `<div class="edit">
+    <div class="big"><canvas aria-label="POP 미리보기 (실제 출력 모양)"></canvas></div>
+    <div class="fields">
+      <label>크기 · 방향<select data-k="fmt">${opt(FMT_ALL.slice(1),fmtVal(it))}</select></label>
+      <label class="wide">브랜드 배경<select data-k="brand">${brandOptions}</select></label>
+      <label>STYLE<input data-k="style" value="${esc(it.style)}" autocapitalize="characters" spellcheck="false"></label>
+      <label>COLOR<input data-k="color" value="${esc(it.color)}"></label>
+      <label class="wide">SIZE (직접 입력)<input data-k="size" value="${esc(it.size)}" placeholder="예: 230~280 (5) · 비우면 숨김"></label>
+      ${it.name||it.code?`<p class="hint wide" style="margin:0">${esc([it.name,it.code].filter(Boolean).join(' · '))}</p>`:''}
+      ${it.labelReview?.length?`<div class="pop-review wide" data-review><span>${esc(it.labelReview.join(' · '))}</span> <button class="btn sm" type="button" data-review-ok>확인 완료</button></div>`:''}
+      <label>정상가 (원)<input data-k="reg" inputmode="numeric" value="${esc(it.reg)}"></label>
+      <label>판매가 (원)<input data-k="sale" inputmode="numeric" value="${esc(it.sale)}" placeholder="세일 아니면 비움"></label>
+      <div class="wide photo" tabindex="0" data-photo aria-label="상품 사진 넣기">
+        ${it.photo?`<img src="${it.photo}" alt="상품 사진">`:''}
+        <span data-photo-description style="flex:1;min-width:160px">${it.photo?'<b style="color:var(--fg)">상품 사진이 들어갔습니다.</b>':'<b style="color:var(--fg)">상품 사진 (선택)</b>'}<br><span style="font-size:12px">${esc(it.imageSource?'출처 · '+it.imageSource:'사진 파일을 선택하거나 사진 찾기로 찾아 넣으세요.')}</span></span>
+        <input type="file" accept="image/*" hidden data-file><button type="button" class="btn sm" data-product-search>사진 찾기</button><button type="button" class="btn sm" data-pick>파일 선택</button>${it.photo?'<button type="button" class="btn sm" data-clear>사진 빼기</button>':''}
+      </div>
+      <div class="wide more"><button class="btn sm" type="button" data-act="dup">복제</button><button class="btn sm" type="button" data-act="png">이 POP만 PNG 저장</button><button class="btn sm primary" type="button" data-act="close">다 고쳤어요</button></div>
+    </div>
+  </div>`;
+}
 function renderList(){
   document.getElementById('listCount').textContent = items.length+'개';
   document.getElementById('barCount').innerHTML = sheetSummary();
-  document.getElementById('pdfBtn').disabled = !items.length;
-  document.getElementById('printBtn').disabled = !items.length;
+  ['pdfBtn','printBtn','exportAll'].forEach(id=>document.getElementById(id).disabled=!items.length);
+  document.getElementById('listTools').hidden = !items.length;
+  document.getElementById('clearAll').hidden = !items.length;
   refreshExportSelection();
-  if(!items.length){ listEl.innerHTML = '<div class="empty">출력할 POP가 없습니다. 위에서 상품을 추가하세요.</div>'; return; }
+  if(!items.length){ listEl.innerHTML = '<div class="empty">출력할 POP가 없습니다. 위에서 상품을 찾아 추가하세요.</div>'; return; }
   listEl.innerHTML = '';
-  items.forEach((it,idx)=>{
-    const tpl=it.tpl||'basic', sign=tpl==='sign', ev=tpl==='event', photoOK=!sign;
-    const el = document.createElement('div'); el.className='item';
-    let fields;
-    if(sign){
-      const s=evImg(evById(it.ev),it.sign), f=s?s.fmt:'L';
-      const fm = f==='D'?[FMT_ALL[0]]:FMT_ALL.filter(x=>x[0].endsWith(f));
-      fields=`<div class="fields"><label>크기 · 방향<select id="f_fmt_${it.id}" data-k="fmt">${opt(fm,fmtVal(it))}</select></label>
-        <p class="hint wide" style="margin:0">PPT에서 꺼낸 고정 사인입니다. 그대로 출력됩니다.</p></div>`;
-    } else {
-      fields=`<div class="fields">
-        <label>크기 · 방향<select id="f_fmt_${it.id}" data-k="fmt">${opt(FMT_ALL.slice(1),fmtVal(it))}</select></label>
-        ${ev?`<label class="wide">행사<select id="f_ev_${it.id}" data-k="ev">${evOptions(it.ev,true)}</select></label>`
-            :`<label class="wide">브랜드 배경<select id="f_brand_${it.id}" data-k="brand">${brandOptions}</select></label>`}
-        <label>STYLE<input id="f_style_${it.id}" data-k="style" value="${esc(it.style)}"></label>
-        <label>COLOR<input id="f_color_${it.id}" data-k="color" value="${esc(it.color)}"></label>
-        <label class="wide">SIZE (직접 입력)<input id="f_size_${it.id}" data-k="size" value="${esc(it.size)}" placeholder="예: 230~280 (5) · 비우면 숨김"></label>
-        ${it.name||it.code?`<p class="hint wide" style="margin:0">${esc([it.name,it.code].filter(Boolean).join(' · '))}</p>`:''}
-        ${it.labelReview?.length?`<div class="pop-review wide" data-review><span>${esc(it.labelReview.join(' · '))}</span> <button class="btn sm" type="button" data-review-ok>확인 완료</button></div>`:''}
-        <label>정상가 (원)<input id="f_reg_${it.id}" data-k="reg" inputmode="numeric" value="${esc(it.reg)}"></label>
-        <label>판매가 (원)<input id="f_sale_${it.id}" data-k="sale" inputmode="numeric" value="${esc(it.sale)}" placeholder="세일 아니면 비움"></label>
-        ${photoOK?`<div class="wide photo" tabindex="0" data-photo aria-label="상품 사진 넣기">
-          ${it.photo?`<img src="${it.photo}" alt="상품 사진">`:''}
-          <span data-photo-description style="flex:1;min-width:180px">${it.photo?'<b style="color:var(--fg)">상품 사진이 들어갔습니다.</b>':'<b style="color:var(--fg)">상품 사진 (선택)</b>'}<br><span style="font-size:12px">${esc(it.imageSource?'출처 · '+it.imageSource:'품번과 컬러로 검색하거나 사진 파일을 선택하세요.')}</span></span>
-          <input type="file" accept="image/*" hidden data-file><button type="button" class="btn sm primary" data-product-search>이미지 검색</button><button type="button" class="btn sm" data-pick>파일 선택</button>${it.photo?'<button type="button" class="btn sm" data-clear>사진 빼기</button>':''}
-        </div>`:''}
-      </div>`;
-    }
-    el.innerHTML = `
-      <div class="itemhead"><div class="t"><span class="tt">${idx+1}. ${esc(tplName(tpl))} · ${esc(itemTitle(it))}</span> ${it.example?'<span class="badge ex">예시</span>':''}<span class="badge reg kind"></span><span class="badge reg">${fmtLabel(it)}</span></div>
-        <div class="acts"><label class="pop-actions"><input type="checkbox" data-picked ${pickedItems.has(it.id)?'checked':''}> 선택</label><button class="btn sm" data-act="png">PNG 저장</button><button class="btn sm" data-act="dup">복제</button><button class="btn sm" data-act="del">삭제</button></div></div>
-      <canvas aria-label="POP 미리보기"></canvas>${fields}`;
+  items.forEach(it=>{
+    const open=openIds.has(it.id);
+    const el = document.createElement('div'); el.className='item'+(open?' open':'');
+    el.innerHTML = `<div class="row">
+        <button type="button" class="thumb" data-act="toggle" aria-label="POP 크게 보고 고치기"><canvas></canvas></button>
+        <div class="meta">
+          <div class="ttl"></div>
+          <div class="price"></div>
+          <div class="tags"></div>
+          <div class="acts">
+            <button class="btn sm" type="button" data-act="toggle">${open?'접기':'고치기'}</button>
+            <button class="btn sm" type="button" data-act="del">삭제</button>
+            <label><input type="checkbox" data-picked ${pickedItems.has(it.id)?'checked':''}> 선택</label>
+          </div>
+        </div>
+      </div>${open?editHTML(it):''}`;
     const bs=el.querySelector('[data-k="brand"]'); if(bs) bs.value=it.brand;
+    const ph=el.querySelector('[data-photo]');
     el.querySelectorAll('[data-k]').forEach(inp=>{
       inp.addEventListener('input',()=>{
         const k=inp.dataset.k; it.example=false;
         if(k==='fmt') setFmt(it,inp.value); else it[k] = k==='brand'?Number(inp.value):inp.value;
-        if(k==='tpl' && it.tpl==='basic' && isDbl(it)){ it.paper='A4'; it.orient='L'; }
-        save();
         if(k==='style' || k==='color'){
           it.code=''; it.qrVerified=false;
           if(it.imageSource){
@@ -932,16 +984,14 @@ function renderList(){
             ph?.querySelector('img')?.remove();
             ph?.querySelector('[data-clear]')?.remove();
             const description=ph?.querySelector('[data-photo-description]');
-            if(description) description.textContent='품번과 컬러로 다시 검색하세요.';
+            if(description) description.textContent='품번이나 컬러가 바뀌어 사진을 뺐습니다. 다시 넣어 주세요.';
           }
-          save();
         }
-        if(k==='tpl'||k==='fmt'||k==='ev'){ renderList(); return; }
-        el.querySelector('.tt').textContent = `${idx+1}. ${tplName(it.tpl)} · ${itemTitle(it)}`;
+        save();
+        if(k==='fmt'){ document.getElementById('barCount').innerHTML = sheetSummary(); }
         schedulePreview(it, el);
       });
     });
-    const ph=el.querySelector('[data-photo]');
     if(ph){
       const fi=ph.querySelector('[data-file]');
       ph.querySelector('[data-product-search]').onclick=()=>openProductSearch(it);
@@ -955,11 +1005,17 @@ function renderList(){
     }
     el.querySelector('[data-picked]').onchange=e=>{ if(e.target.checked) pickedItems.add(it.id); else pickedItems.delete(it.id); refreshExportSelection(); };
     const review=el.querySelector('[data-review-ok]');
-    if(review) review.onclick=()=>{ it.labelReview=[]; review.closest('[data-review]').remove(); save(); };
-    el.querySelector('[data-act="del"]').onclick=()=>{ items=items.filter(x=>x!==it); kvDel('photos',it.id); pickedItems.delete(it.id); renderList(); save(); };
-    el.querySelector('[data-act="dup"]').onclick=()=>{ const {id,...r}=it; const n={...r,id:uid++}; items.splice(items.indexOf(it)+1,0,n); if(n.photo) kvPut('photos',n.id,n.photo); renderList(); save(); };
-    el.querySelector('[data-act="png"]').onclick=()=>savePNG(it);
+    if(review) review.onclick=()=>{ it.labelReview=[]; review.closest('[data-review]').remove(); save(); updateHead(it, el); };
+    el.querySelectorAll('[data-act="toggle"],[data-act="close"]').forEach(b=>b.onclick=()=>{
+      if(openIds.has(it.id)) openIds.delete(it.id); else openIds.add(it.id);
+      renderList();
+      if(openIds.has(it.id)) listEl.children[items.indexOf(it)]?.scrollIntoView({block:'start',behavior:'smooth'});
+    });
+    el.querySelector('[data-act="del"]').onclick=()=>{ items=items.filter(x=>x!==it); openIds.delete(it.id); kvDel('photos',it.id); pickedItems.delete(it.id); renderList(); save(); toast('삭제했습니다'); };
+    el.querySelector('[data-act="dup"]')?.addEventListener('click',()=>{ const {id,...r}=it; const n={...r,id:uid++}; items.splice(items.indexOf(it)+1,0,n); if(n.photo) kvPut('photos',n.id,n.photo); renderList(); save(); toast('복제했습니다'); });
+    el.querySelector('[data-act="png"]')?.addEventListener('click',()=>savePNG(it));
     listEl.appendChild(el);
+    updateHead(it, el);
     schedulePreview(it, el);
   });
 }
@@ -1044,11 +1100,11 @@ document.getElementById('clearAll').onclick=()=>{
 };
 
 /* ---------- 상품 추가 ---------- */
-const TABS=[['tabManual','paneManual'],['tabPhoto','panePhoto'],['tabWeek','paneWeek']];
-function setTab(n){ TABS.forEach(([b,p],i)=>{ document.getElementById(b).setAttribute('aria-pressed',i===n); document.getElementById(p).hidden=i!==n; }); }
+const TABS=[['tabFind','paneFind'],['tabPhoto','panePhoto']];
+function setTab(n){ TABS.forEach(([b,p],i)=>{ document.getElementById(b).setAttribute('aria-pressed',i===n); document.getElementById(p).hidden=i!==n; }); try{ localStorage.setItem('popmaker-tab',n); }catch(e){} }
 TABS.forEach(([b],i)=>document.getElementById(b).onclick=()=>setTab(i));
-// 휴대폰은 사진 탭, PC는 이번 주 상품 탭부터 보여 준다
-setTab(matchMedia('(pointer:coarse)').matches?1:2);
+// 마지막에 쓴 방법으로 열고, 처음이면 상품 찾기부터
+setTab(localStorage.getItem('popmaker-tab')==='1'?1:0);
 function overlay(msg,sub){ const o=document.createElement('div'); o.className='overlay'; o.innerHTML=`<div class="box">${esc(msg)}<small>${esc(sub||'')}</small></div>`; document.body.appendChild(o); return o; }
 
 /* ---------- 기기 내 행사·상품사진 보관 ---------- */
@@ -1070,7 +1126,7 @@ async function kvDel(store,key){ try{ const db=await idbOpen(); await new Promis
 /* ---------- 출력 ---------- */
 let downloads=null;
 (async()=>{ try{ if(window.claude?.use){ downloads = await window.claude.use('downloads'); } }catch(e){}
-  if(!window.claude?.use){ document.getElementById('printBtn').hidden=false; } })();
+  if(!window.claude?.use && !matchMedia('(pointer:coarse)').matches){ document.getElementById('printBtn').hidden=false; } })();
 async function offerFile(filename, blob){
   if(downloads){
     try{ await downloads.save({filename, data:blob}); toast('저장했습니다 · 파일을 열어 인쇄하세요'); }
@@ -1087,7 +1143,7 @@ async function savePNG(it){
   try{ validateOutput([it]); }catch(e){ toast(e.message); return; }
   const c=document.createElement('canvas'); await renderItem(it,c,it.paper==='A5'?PRINT_H:PRINT_W);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
-  offerFile(`POP_${safe(tplName(it.tpl||'basic'))}_${safe(itemTitle(it))}_${safe(it.style)||it.id}.png`, blob);
+  offerFile(`POP_${safe(itemTitle(it))}_${safe(it.style)||it.id}.png`, blob);
 }
 document.getElementById('pdfBtn').onclick=async()=>{
   if(!items.length) return;
@@ -1100,10 +1156,12 @@ document.getElementById('pdfBtn').onclick=async()=>{
   }catch(e){ toast('PDF를 만들지 못했습니다: '+(e.message||e)); }
   finally{ ov.remove(); }
 };
-// 휴대폰: 아래 큰 버튼을 「공유해서 인쇄」로 바꿔 카카오톡·구글챗·밴드 등 공유 메뉴로 바로 보낸다
-if(matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]})){
-  const b=document.getElementById('pdfBtn'); b.textContent='공유해서 인쇄 (카톡·밴드 등)';
+// 휴대폰: 아래 큰 버튼 하나(「공유해서 인쇄」)로 카카오톡·구글챗·밴드 등 공유 메뉴에 바로 보낸다
+const PHONE_SHARE = matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]});
+if(PHONE_SHARE){
+  const b=document.getElementById('pdfBtn'); b.textContent='공유해서 인쇄';
   b.onclick=()=>{ if(items.length) showExport(items); };
+  document.getElementById('exportAll').hidden=true;
 }
 document.getElementById('printBtn').onclick=async()=>{
   try{ validateOutput(items); }catch(e){ toast(e.message); return; }
@@ -1120,8 +1178,8 @@ let tt; function toast(m){ document.querySelectorAll('.toast').forEach(t=>t.remo
 /* ---------- 시작 ---------- */
 (async()=>{
   renderSettings();
-  const saved = load();
-  if(saved){
+  const saved = (load()||[]).filter(s=>!s.example);   // 예전 예시 POP은 불러오지 않음
+  if(saved.length){
     uid = Math.max(0,...saved.map(s=>+s.id||0))+1;
     saved.forEach(s=>{ const {hasPhoto,...r}=s; const it={paper:'A4',orient:'L',...r};
       if(it.tpl==='sign') return;                     // 예전 행사 고정 사인은 더 이상 출력하지 않음
@@ -1129,12 +1187,8 @@ let tt; function toast(m){ document.querySelectorAll('.toast').forEach(t=>t.remo
       if(!['A4','A5'].includes(it.paper)){ it.paper='A4'; it.orient='L'; }
       items.push(it); });
     await Promise.all(saved.filter(s=>s.hasPhoto).map(async s=>{ const it=items.find(x=>x.id===s.id); const u=await kvGet('photos',s.id); if(it&&u){ it.photo=u; await upgradePhoto(it); } }));
-    renderList();
-  } else {
-    addItem({tpl:'basic',paper:'A4',orient:'L',brand:matchBrand('NIKE'), style:'예시-0001', color:'BLACK', size:'', reg:'99000', sale:'', example:true}, true);
-    addItem({tpl:'basic',paper:'A4',orient:'P',brand:matchBrand('ADIDAS','ORIGINAL'), style:'예시-0002', color:'WHITE', size:'230~280', reg:'139000', sale:'69000', example:true}, true);
     renderList(); save();
-  }
+  } else { renderList(); save(); }
 })();
 </script>
 
