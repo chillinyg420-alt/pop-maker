@@ -123,7 +123,6 @@ function refreshExportSelection(){
   const size=pickedItems.size;
   const all=byId('pickAll'); all.disabled=!items.length;
   all.checked=items.length>0 && size===items.length; all.indeterminate=size>0 && size<items.length;
-  byId('pickCount').textContent=size?'선택 '+size+'개':'';
   const ep=byId('exportPicked'); ep.hidden=!size; ep.textContent=`선택한 ${size}개만 내보내기`;
 }
 byId('pickAll').onchange=e=>{
