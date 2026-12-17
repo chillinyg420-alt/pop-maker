@@ -161,7 +161,7 @@ td.name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .manual summary{cursor:pointer;font-weight:700;font-size:14px;padding:12px 0;color:var(--muted)}
 .manual[open] summary{color:var(--fg)}
 .manual form{padding-bottom:12px}
-.manual .btn{align-self:end}
+.manual .btn{align-self:end;grid-column:1/-1}
 .listtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .item{display:block;padding:10px}
 .row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
@@ -1096,7 +1096,7 @@ async function upgradePhoto(it){
 document.getElementById('clearAll').onclick=()=>{
   const b=document.getElementById('clearAll');
   if(b.dataset.confirm){ items.forEach(it=>kvDel('photos',it.id)); items=[]; pickedItems.clear(); renderList(); save(); b.textContent='목록 비우기'; delete b.dataset.confirm; return; }
-  b.dataset.confirm=1; b.textContent='한 번 더 누르면 비웁니다'; setTimeout(()=>{b.textContent='목록 비우기'; delete b.dataset.confirm;},3000);
+  b.dataset.confirm=1; b.textContent='한 번 더 누르면 비웁니다'; setTimeout(()=>{b.textContent='목록 비우기'; delete b.dataset.confirm;},6000);
 };
 
 /* ---------- 상품 추가 ---------- */
