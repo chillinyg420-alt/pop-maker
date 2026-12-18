@@ -11,6 +11,23 @@ let DATA = [], HAY = [], STYLE_IX = new Map(), CODE_IX = new Map(), STORES = [],
 const codeKey = v => { let d = String(v ?? '').replace(/\D/g, ''); if (/^10[12]\d{7}$/.test(d)) d = d.slice(3); return d.replace(/^0+/, ''); };
 const styleKey = v => String(v ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 const SOURCE = {a: '아트닷컴', g: '구글', n: '네이버'};
+// 데이터의 브랜드는 영문(NEW BALANCE)으로만 들어 있어서, 한글로 쳐도 찾히게 한글 이름을 검색어 대상에 붙인다.
+// 여러 표기는 띄어 쓴다. 긴 표기 안에 짧은 표기가 들어 있으면 긴 것 하나로 둘 다 찾힌다 (닥터마틴스 → 닥터마틴).
+const BRAND_KO = {
+  'NIKE': '나이키', 'NEW BALANCE': '뉴발란스', 'ADIDAS': '아디다스', 'FILA': '휠라 필라', 'SKECHERS': '스케쳐스 스케처스',
+  'PUMA': '푸마 퓨마', 'VANS': '반스', 'NUOVO': '누오보', 'ABC SELECT': '에이비씨셀렉트 abc셀렉트', 'CROCS': '크록스',
+  'HAWKINS': '호킨스', 'CONVERSE': '컨버스', 'ASICS': '아식스', 'LACOSTE': '라코스테', 'BEARPAW': '베어파우',
+  'SAUCONY': '써코니 서코니', 'STEFANOROSSI': '스테파노로시', 'DR.MARTENS': '닥터마틴스', 'HOKA ONE ONE': '호카오네오네',
+  'DINOSOLES': '디노솔즈', 'UGG': '어그', 'BIRKENSTOCK': '버켄스탁', 'DANNER': '대너', 'MIZUNO': '미즈노', 'OTZ': '오츠',
+  'TIMBERLAND': '팀버랜드', 'MERRELL': '머렐', 'TOTETOTE': '토트토트', 'AKIII CLASSIC': '아키클래식',
+  'ROCKFISH WEATHERWEAR': '락피쉬웨더웨어', 'ROCKFISH': '락피쉬', 'DISCOVERY': '디스커버리', 'FRED PERRY': '프레드페리',
+  'KEEN': '킨', 'REEBOK': '리복', 'TAW&TOE': '토앤토', 'OAKLEY': '오클리', 'IPANEMA': '이파네마', 'SHEARERS': '쉬어러스',
+  'OOFOS': '우포스', 'CALVIN KLEIN': '캘빈클라인', 'CLARKS': '클락스 클라크스', 'KEDS': '케즈', 'BENSIMON': '벤시몽',
+  'HUNTER': '헌터', 'POLO': '폴로', 'RED WING': '레드윙', 'SPERRY': '스페리', 'VERBENAS': '베르베나스', 'TEVA': '테바',
+  'BOOGIE BEAR': '부기베어', 'MELISSA': '멜리사', 'FORMEL CAMELE': '포멜카멜', 'MACMOC': '맥모크', 'MARIELLA': '마리엘라',
+  'VEJA': '베자', 'ZAXY': '잭시'
+};
+const brandKo = b => BRAND_KO[String(b ?? '').trim().toUpperCase()] || '';
 const STORE_KEY = 'popmaker-store';
 
 /* ---------- 이 기기에 보관 (다음에 열 때 바로 보이게) ---------- */
@@ -66,7 +83,7 @@ function apply(list, photos) {
     for (let i = 0; i < s.length; i += 2) stock.set(s[i], s[i + 1]);
     return {code: x[C.code], brand: x[C.brand], line: x[C.line], name: x[C.name], style: x[C.style], color: x[C.color], reg: x[C.reg], sale: x[C.sale] || x[C.reg], stock, size: ''};
   });
-  HAY = DATA.map(d => `${d.code} ${d.style} ${styleKey(d.style)} ${d.name} ${d.color} ${d.brand}`.toLowerCase());
+  HAY = DATA.map(d => `${d.code} ${d.style} ${styleKey(d.style)} ${d.name} ${d.color} ${d.brand} ${brandKo(d.brand)}`.toLowerCase());
   STYLE_IX = new Map(); CODE_IX = new Map();
   const brands = new Map();
   DATA.forEach((d, i) => {
