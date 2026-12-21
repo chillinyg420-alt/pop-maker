@@ -25,7 +25,7 @@ const BRAND_KO = {
   'OOFOS': '우포스', 'CALVIN KLEIN': '캘빈클라인', 'CLARKS': '클락스 클라크스', 'KEDS': '케즈', 'BENSIMON': '벤시몽',
   'HUNTER': '헌터', 'POLO': '폴로', 'RED WING': '레드윙', 'SPERRY': '스페리', 'VERBENAS': '베르베나스', 'TEVA': '테바',
   'BOOGIE BEAR': '부기베어', 'MELISSA': '멜리사', 'FORMEL CAMELE': '포멜카멜', 'MACMOC': '맥모크', 'MARIELLA': '마리엘라',
-  'VEJA': '베자', 'ZAXY': '잭시'
+  'VEJA': '베자', 'ZAXY': '잭시', 'BLUNDSTONE': '블런드스톤'
 };
 const brandKo = b => BRAND_KO[String(b ?? '').trim().toUpperCase()] || '';
 const STORE_KEY = 'popmaker-store';
