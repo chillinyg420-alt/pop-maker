@@ -98,6 +98,7 @@ function apply(list, photos) {
   ssel.innerHTML = '<option value="">대경 전체 재고</option>' + STORES.map((s, i) => `<option value="${esc(s.c)}">${esc(s.n)}</option>`).join('');
   ssel.value = STORES.some(s => s.c === saved) ? saved : '';
   search();
+  if (typeof items !== 'undefined' && items.length) renderList();      // 새 가격표가 들어오면 목록의 「가격 바뀜」을 다시 본다
 }
 function niceDate(t) { const m = String(t || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? `${+m[2]}월 ${+m[3]}일` : String(t || ''); }
 function status(kind, msg) {

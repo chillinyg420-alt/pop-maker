@@ -132,6 +132,7 @@ byId('pickAll').onchange=e=>{
   refreshExportSelection();
 };
 function validateOutput(list){
+  if(list.some(it=>(it.tpl==='event' && !evBgs(evById(it.ev)).length) || (it.tpl==='sign' && !evImg(evById(it.ev),it.sign)))) throw new Error('행사 양식을 불러오지 못했습니다. 새로고침하거나 POP 종류를 기본으로 바꿔 주세요.');
   const incomplete=list.filter(it=>{
     if(it.tpl==='sign') return false;
     const regular=toNum(it.reg), sale=toNum(it.sale);
@@ -139,6 +140,8 @@ function validateOutput(list){
     if(!regular && !(priceOnly && sale)) return true;
     return (regular>0 && sale>regular) || (it.labelSaleExpected && it.labelReview?.length && !sale);
   });
+  const old=list.filter(it=>stalePrice(it)).length;
+  if(old) throw new Error(`가격이 바뀐 POP ${old}개가 있습니다. 출력 목록에서 새 가격으로 바꾸거나 「그대로 쓰기」를 눌러 주세요.`);
   if(incomplete.length) throw new Error('가격을 확인해 주세요 · '+incomplete.map(x=>x.style||x.name||x.code||('목록 '+(items.indexOf(x)+1)+'번')).slice(0,5).join(', '));
 }
 async function createPDF(list, onProgress){

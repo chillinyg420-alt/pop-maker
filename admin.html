@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>POP MAKER · 지역장 전용 올리기</title>
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--line:#dfe2e7;--fg:#16181d;--muted:#5b6270;--accent:#d6121b;--ok:#1d7a46;--soft:#eceef2}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 "Malgun Gothic","맑은 고딕","Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:760px;margin:0 auto;padding:20px 14px 60px;display:grid;gap:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:21px}h2{margin:0;font-size:17px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
+p{margin:0}.hint{font-size:13px;color:var(--muted)}
+ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input{font:inherit;font-size:16px;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+.btn{border:1px solid var(--line);background:#fff;color:var(--fg);font:inherit;font-weight:700;padding:10px 16px;border-radius:9px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.sm{padding:7px 11px;font-size:13px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.drop{border:2px dashed #b9bec8;border-radius:10px;padding:18px;text-align:center;display:grid;gap:8px;justify-items:center}.drop.on{border-color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;font-weight:400}td{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.warn{background:#fff3ce;color:#664300;border-radius:8px;padding:9px 11px;font-size:14px}
+.msg{border-radius:8px;padding:9px 11px;font-size:14px;background:var(--soft)}.msg.ok{color:var(--ok);font-weight:700}.msg.bad{color:var(--accent);font-weight:700}
+.ev{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px}
+.imgs{display:flex;gap:10px;flex-wrap:wrap}.imgs figure{margin:0;display:grid;gap:4px;font-size:12px;color:var(--muted)}.pic{position:relative;height:150px}.pic img{height:150px;display:block;border:1px solid var(--line)}.pic i{position:absolute;border:2px dashed #0a58ca}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>지역장 전용 올리기</h1><a class="btn sm" href="./">POP MAKER로 가기</a></header>
+
+  <section id="setup" hidden>
+    <h2>처음 한 번만 연결하기</h2>
+    <ol>
+      <li><a id="keyLink" target="_blank" rel="noopener">GitHub 열쇠 만들기</a>를 눌러 새 창을 엽니다. 이름, 기간, 권한은 미리 채워져 있습니다.</li>
+      <li><b>Repository access</b>에서 <b>Only select repositories</b>를 누르고 <b>pop-maker</b> 하나만 고릅니다.</li>
+      <li><b>Permissions</b>에 <b>Contents: Read and write</b>가 있는지 보고 맨 아래 <b>Generate token</b>을 누릅니다.</li>
+      <li>나온 열쇠(github_pat_로 시작)를 복사해 아래에 붙여 넣고, 이 화면에서 쓸 비밀번호를 정합니다.</li>
+    </ol>
+    <form id="setupForm" class="grid">
+      <label>GitHub 열쇠<input id="key" type="password" autocomplete="off" required></label>
+      <label>새 비밀번호 (8자 이상)<input id="pw1" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>비밀번호 한 번 더<input id="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn primary" style="align-self:end">연결하기</button>
+    </form>
+    <p class="hint">열쇠는 비밀번호로 잠가 이 기기에만 보관합니다. 열쇠는 다른 사람에게 보내지 마세요.</p>
+    <p class="msg bad" id="setupMsg" role="status" hidden></p>
+  </section>
+
+  <section id="login" hidden>
+    <h2>비밀번호</h2>
+    <form id="loginForm" class="row"><input id="pw" type="password" autocomplete="current-password" aria-label="비밀번호" style="flex:1" required><button class="btn primary">열기</button></form>
+    <p class="msg bad" id="loginMsg" role="status" hidden></p>
+    <p><button class="btn sm" type="button" id="reset">비밀번호를 잊었거나 열쇠가 끝났으면 다시 연결</button></p>
+  </section>
+
+  <div id="main" hidden style="display:grid;gap:16px">
+    <section>
+      <h2>가격표 · 재고</h2>
+      <p class="hint" id="nowList"></p>
+      <div class="drop" id="drop"><b>엑셀 2개를 함께 올려 주세요</b><span class="hint">가격표(Shoe Card 출력) + 재고(스타일별 입출고실적조회)</span>
+        <button class="btn" type="button" id="xlsPick">엑셀 고르기</button><input type="file" id="xls" accept=".xlsx,.xls" multiple hidden></div>
+      <p class="msg" id="xlsMsg" role="status" hidden></p>
+      <div id="xlsOut" hidden style="display:grid;gap:12px"><table id="sum"></table><div id="warns" style="display:grid;gap:6px"></div><button class="btn primary" type="button" id="xlsGo">모든 매장에 반영</button></div>
+    </section>
+    <section>
+      <h2>행사 POP</h2>
+      <p class="hint">종료일 다음 날부터 모든 매장 화면에서 자동으로 사라집니다.</p>
+      <div id="evs" style="display:grid;gap:10px"></div>
+      <div><button class="btn" type="button" id="pptPick">새 행사 PPT 고르기</button><input type="file" id="ppt" accept=".ppt,.pptx" multiple hidden></div>
+      <form id="evNew" class="ev" hidden>
+        <div class="imgs" id="evImgs"></div><p class="hint">파란 점선 안에 가격과 상품 정보가 들어갑니다.</p>
+        <div class="grid"><label>행사 이름<input id="evName" maxlength="30" required></label><label>종료일<input id="evUntil" type="date" required></label></div>
+        <div class="row"><button class="btn primary">모든 매장에 반영</button><button class="btn" type="button" id="evCancel">취소</button></div>
+      </form>
+      <p class="msg" id="evMsg" role="status" hidden></p>
+    </section>
+    <p><button class="btn sm" type="button" id="forget">이 기기에서 연결 끊기</button></p>
+  </div>
+</div>
+<script src="pop-tools.js?v=20261215-1"></script>
+<script src="pop-ppt.js?v=20261225-1"></script>
+<script src="pop-admin.js?v=20261225-1"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+name: 주간 상품 사진 저장
+# 지역장 전용 올리기로 data/current.json(이번 주 상품 목록)이 바뀌면 사진이 없는 상품만 찾아 저장합니다.
+# 시간이 모자라면 남은 상품을 이어서 찾도록 스스로 한 번 더 부릅니다.
+on:
+  push:
+    branches: [main]
+    paths: [data/current.json]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 이미 찾은 상품도 다시 찾기 (1)
+        required: false
+        default: '0'
+      limit:
+        description: 시험용 · 이 개수만 찾기 (비우면 전부)
+        required: false
+        default: ''
+      retry_before:
+        description: 이 시각(밀리초) 전에 '없음'으로 적힌 상품 다시 찾기
+        required: false
+        default: ''
+permissions:
+  contents: write
+  actions: write
+  pages: write
+concurrency:
+  group: weekly-images
+  cancel-in-progress: false
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/
+            data/*.json
+            .github
+      - name: 사진 줄이는 도구 설치
+        run: sudo apt-get install -y --no-install-recommends -qq imagemagick >/dev/null
+      - name: 상품 사진 찾기
+        id: run
+        run: |
+          git config user.name "pop-maker-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/photos.mjs
+        env:
+          FORCE: ${{ inputs.force || '0' }}
+          LIMIT: ${{ inputs.limit }}
+          RETRY_BEFORE: ${{ inputs.retry_before }}
+          MAX_MINUTES: '150'
+      - name: 남은 상품 이어서 찾기
+        if: steps.run.outputs.again == 'yes'
+        run: gh workflow run photos.yml --repo "${{ github.repository }}" --ref main -f retry_before="${{ inputs.retry_before }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 사이트에 새 사진 보이기
+        # 자동 작업이 저장한 것은 사이트가 스스로 새로 만들지 않아서 따로 요청합니다
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
